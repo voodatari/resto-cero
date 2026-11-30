@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#1b2352">
+  <title>Resto Cero · Criterios de divisibilidad</title>
+  <meta name="description" content="Videojuego 3D de aula para dominar los criterios de divisibilidad por 2, 3, 5 y 10 (5.º de Primaria).">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%231b2352'/%3E%3Cellipse cx='50' cy='50' rx='21' ry='29' fill='none' stroke='%23ffd23f' stroke-width='13'/%3E%3C/svg%3E">
+  <link rel="preload" href="fuentes/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/estilo.css?v=1.1.0">
+  <link rel="stylesheet" href="css/juego.css?v=1.1.0">
+  <script src="js/escala.js?v=1.1.0"></script>
+</head>
+<body>
+  <canvas id="c3d" aria-hidden="true"></canvas>
+  <div id="numeros-criba"></div>
+  <div id="etiquetas"></div>
+  <div id="efectos" aria-hidden="true"></div>
+  <div id="peligro" aria-hidden="true"></div>
+
+  <!-- ===== CARGA ===== -->
+  <section id="p-carga" class="pantalla activa">
+    <div class="carga-caja ajustar">
+      <h1 class="logo" aria-label="Resto Cero"><span class="l1">Resto</span><span class="l2">Cer<i class="logo-o"></i></span></h1>
+      <p class="subtitulo">Los criterios del 2, del 3, del 5 y del 10</p>
+      <div class="barra-carga"><i id="carga-barra"></i></div>
+      <p id="carga-texto" class="nota">Cargando Divisoria…</p>
+      <button type="button" id="b-entrar" class="btn btn-oro btn-grande" disabled>Jugar</button>
+    </div>
+  </section>
+
+  <!-- ===== HISTORIA ===== -->
+  <section id="p-historia" class="pantalla">
+    <div class="panel panel-historia ajustar">
+      <div id="historia-dibujo" class="historia-dibujo"></div>
+      <p id="historia-texto" class="historia-texto"></p>
+      <div class="historia-puntos" id="historia-puntos"></div>
+      <div class="fila-botones">
+        <button type="button" class="btn btn-gris" id="b-historia-saltar">Saltar</button>
+        <button type="button" class="btn btn-oro" id="b-historia-seguir">Seguir</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== MENÚ ===== -->
+  <section id="p-menu" class="pantalla">
+    <div class="panel panel-menu ajustar">
+      <span class="cinta">v.1.1</span>
+      <h1 class="logo pequeno" aria-label="Resto Cero"><span class="l1">Resto</span><span class="l2">Cer<i class="logo-o"></i></span></h1>
+      <label class="campo-nombre"><span>Tu nombre</span><input id="i-nombre" maxlength="16" autocomplete="off" placeholder="Anónimo"></label>
+      <button type="button" class="btn btn-oro btn-grande" data-ir="aventura">Aventura</button>
+      <div class="rejilla-2">
+        <button type="button" class="btn btn-azul" data-ir="crono">Contrarreloj</button>
+        <button type="button" class="btn btn-rojo" data-ir="subita">Muerte súbita</button>
+        <button type="button" class="btn btn-verde" data-ir="practica">Práctica</button>
+        <button type="button" class="btn btn-naranja" data-ir="dia">Reto del día</button>
+      </div>
+      <button type="button" class="btn btn-morado" data-ir="mas">Más modos</button>
+      <div class="rejilla-iconos">
+        <button type="button" class="btn-mini" data-ir="tienda">Tienda</button>
+        <button type="button" class="btn-mini" data-ir="restidex">Restidex</button>
+        <button type="button" class="btn-mini" data-ir="logros">Logros</button>
+        <button type="button" class="btn-mini" data-ir="ranking">Ranking</button>
+        <button type="button" class="btn-mini" data-ir="opciones">Opciones</button>
+      </div>
+      <p class="menu-pie"><span id="menu-gemas"></span><button type="button" class="enlace" data-ir="historia">Historia</button><button type="button" class="enlace" data-ir="creditos">Créditos</button></p>
+    </div>
+  </section>
+
+  <!-- ===== MÁS MODOS ===== -->
+  <section id="p-mas" class="pantalla">
+    <div class="panel ajustar">
+      <h2 class="h-panel">Más modos</h2>
+      <button type="button" class="opcion-modo" data-ir="pizarra"><b>Pizarra: 2 a 4 jugadores</b><span id="mas-pizarra">A la vez, en la pantalla grande</span></button>
+      <button type="button" class="opcion-modo" data-ir="clase"><b>Clase con la mano</b><span>Toda la clase responde con los dedos</span></button>
+      <button type="button" class="opcion-modo" data-ir="codigo"><b>Código del profe</b><span>El mismo reto para todos</span></button>
+      <button type="button" class="opcion-modo" data-ir="ritmo"><b>Ritmo de restos</b><span id="mas-ritmo">Lanza al compás de la música</span></button>
+      <button type="button" class="opcion-modo" data-ir="experto"><b>¿Cuánto sobra?</b><span id="mas-experto">Modo experto: adivina el resto</span></button>
+      <button type="button" class="btn btn-gris" data-ir="menu">Volver</button>
+    </div>
+  </section>
+
+  <!-- ===== CONFIGURAR MODO ===== -->
+  <section id="p-config" class="pantalla">
+    <div class="panel ajustar" id="config"></div>
+  </section>
+
+  <!-- ===== MAPA: LA CRIBA ===== -->
+  <section id="p-mapa" class="pantalla sin-fondo">
+    <div class="criba-cab">
+      <button type="button" class="btn-redondo" data-ir="menu" aria-label="Volver"></button>
+      <h2>La Criba</h2>
+      <div id="criba-patrones"></div>
+    </div>
+    <div id="criba-hueco"></div>
+    <div class="panel criba-panel ajustar">
+      <div id="criba-mundos" class="criba-mundos"></div>
+      <div id="criba-mundo" class="criba-mundo"></div>
+      <div id="criba-etapas" class="criba-etapas"></div>
+      <p id="criba-info" class="criba-info"></p>
+    </div>
+  </section>
+
+  <!-- ===== JUEGO ===== -->
+  <section id="p-juego" class="pantalla sin-fondo">
+    <div id="hud-arriba">
+      <button type="button" class="btn-redondo" id="b-pausa" aria-label="Pausa"></button>
+      <div id="hud-corazones" class="corazones"></div>
+      <div class="panel hud-panel">
+        <div class="hud-linea"><b id="hud-pregunta"></b></div>
+        <span id="hud-sub"></span>
+        <div id="mecha"><i></i></div>
+        <span id="racha"></span>
+      </div>
+      <div class="hud-derecha"><b id="hud-puntos">0</b><span id="hud-reloj"></span></div>
+    </div>
+    <div id="aviso-hueco"><div id="aviso" role="status"></div></div>
+    <div id="pulso" aria-hidden="true"><i></i></div>
+    <button type="button" id="b-terminar" class="btn-mini">Terminar</button>
+    <div id="barra"></div>
+  </section>
+
+  <!-- ===== MODOS DE GRUPO ===== -->
+  <section id="p-pizarra" class="pantalla sin-fondo"></section>
+  <section id="p-clase" class="pantalla sin-fondo"></section>
+
+  <!-- ===== RESULTADOS ===== -->
+  <section id="p-resultado" class="pantalla">
+    <div class="panel panel-resultado ajustar" id="resultado"></div>
+  </section>
+
+  <!-- ===== TIENDA / COLECCIÓN / LOGROS / RANKING / CRÉDITOS ===== -->
+  <section id="p-tienda" class="pantalla lateral"><div class="panel ajustar" id="tienda"></div></section>
+  <section id="p-restidex" class="pantalla"><div class="panel panel-ancho ajustar" id="restidex"></div></section>
+  <section id="p-logros" class="pantalla"><div class="panel panel-ancho ajustar" id="logros"></div></section>
+  <section id="p-ranking" class="pantalla"><div class="panel ajustar" id="ranking"></div></section>
+  <section id="p-creditos" class="pantalla">
+    <div class="panel panel-ancho ajustar creditos">
+      <h2 class="h-panel">Créditos</h2>
+      <p><b>Resto Cero</b> · juego original de aula.</p>
+      <p>Modelos 3D de <b>Quaternius</b> y <b>Kay Lousberg</b> (licencia CC0), vía poly.pizza.</p>
+      <p>Música de Pixabay (Pixabay Content License): Cyberwave-Orchestra, STAROSTIN, melodyayresgriffiths, DELOSound, Lexin_Music, The_Mountain, PaulYudin, Amaz1ngDragon, kaazoom, OB-LIX, DeusLower y Pixabay.</p>
+      <p>Motor 3D: three.js r187 (MIT). Tipografía: Fredoka (OFL).</p>
+      <p>Voz: Piper con la voz Sharvard (es_ES), ONNX Runtime Web y el fonemizador de espeak-ng, o la voz del navegador.</p>
+      <p>Efectos de sonido generados por el propio juego.</p>
+      <button type="button" class="btn btn-gris" data-ir="menu">Volver</button>
+    </div>
+  </section>
+
+  <!-- ===== OPCIONES ===== -->
+  <section id="p-opciones" class="pantalla">
+    <div class="panel panel-ancho ajustar" id="opciones"></div>
+  </section>
+
+  <!-- ===== FINAL ===== -->
+  <section id="p-final" class="pantalla sin-fondo">
+    <div class="panel diploma ajustar" id="diploma"></div>
+  </section>
+
+  <!-- ===== CAPAS ===== -->
+  <div id="explica" class="capa" role="dialog" aria-label="Explicación"></div>
+  <div id="pausa" class="capa">
+    <div class="panel ajustar">
+      <h2 class="h-panel">Pausa</h2>
+      <button type="button" class="btn btn-oro" id="b-seguir">Seguir</button>
+      <button type="button" class="btn btn-azul" id="b-reiniciar">Volver a empezar</button>
+      <button type="button" class="btn btn-gris" id="b-abandonar">Salir</button>
+    </div>
+  </div>
+  <div id="cargando" class="capa"><div class="panel"><p>Preparando el mundo…</p><div class="barra-carga"><i id="mundo-barra"></i></div></div></div>
+  <div id="voz-carga" role="status"><span id="voz-carga-texto">Cargando la voz…</span><div class="barra-carga"><i id="voz-carga-barra"></i></div></div>
+  <div id="medidor"></div>
+
+  <script src="js/voz.js?v=1.1.0"></script>
+  <script type="importmap">{ "imports": { "three": "./js/lib/three.module.js?v=1.1.0" } }</script>
+  <script type="module" src="js/main.js?v=1.1.0"></script>
+</body>
+</html>

@@ -1,12 +1,12 @@
 // Resto Cero · Modos de grupo: «Pizarra» (2-4 jugadores a la vez) y «Clase con la mano» (sin dispositivos).
-import * as Es from './escena.js?v=1.2.1';
-import * as Et from './etiquetas.js?v=1.2.1';
-import * as Ex from './explicaciones.js?v=1.2.1';
-import { sfx } from './audio.js?v=1.2.1';
-import { Generador, configLibre, correctasDe, formatear, DIVISORES, azar } from './preguntas.js?v=1.2.1';
-import { guionCriterio, resumen } from './guiones.js?v=1.2.1';
-import { runa, COLOR, ICONOS } from './iconos.js?v=1.2.1';
-import { THREE, liberarCopia } from './modelos.js?v=1.2.1';
+import * as Es from './escena.js?v=1.2.2';
+import * as Et from './etiquetas.js?v=1.2.2';
+import * as Ex from './explicaciones.js?v=1.2.2';
+import { sfx } from './audio.js?v=1.2.2';
+import { Generador, configLibre, correctasDe, formatear, DIVISORES, azar } from './preguntas.js?v=1.2.2';
+import { guionCriterio, resumen } from './guiones.js?v=1.2.2';
+import { runa, COLOR, ICONOS } from './iconos.js?v=1.2.2';
+import { THREE, liberarCopia } from './modelos.js?v=1.2.2';
 
 const $ = (s) => document.querySelector(s);
 const COLORES = ['#e5484d', '#2f7de1', '#1e9e55', '#e5a50a'];

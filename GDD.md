@@ -18,8 +18,8 @@ Llega un número → eliges runa(s) o «No» → se ve el criterio → el enemig
 | 6 mundos × (3 etapas + jefe), final con diploma | hecho |
 | 7 actividades (sí/no, runas múltiples, suma mágica, cifra que falta, intruso, ¿por qué?, construye) | hecho |
 | Especiales: gemelos, camaleón, gigante, escudado, frenesí | hecho |
-| Poder (5 aciertos seguidos; hasta 3; acumulable en la Aventura) | hecho |
-| La Criba (mapa 1-100) con melodía y «lupa de patrones» | hecho |
+| Poder (5 aciertos seguidos; cada nivel empieza sin ninguno) | hecho |
+| «Divisores» (mapa 1-100) con melodía y «lupa de patrones» | hecho |
 | Explicaciones animadas y narradas + versión de texto | hecho |
 | Contrarreloj, muerte súbita, práctica, reto del día, código del profe, pizarra 2-4, clase con la mano, ¿cuánto sobra? | hecho |
 | Tienda, Restidex (16 especies + brillantes), logros, ranking local, informe copiable | hecho |
@@ -49,7 +49,7 @@ La velocidad sube de ×1 (primera etapa) a ×1,3 (último jefe) y un 3 % más co
 | **El 3 solo usa la tabla del 3 hasta 30**: «está en la tabla del 3», suma de cifras ≤ 30 (también en el mundo 6) y nunca «¿es múltiplo de 3?» | indicación del profe: aún no se ha visto el concepto general de múltiplo |
 | En el ÷3, los «sí» sin trampa pueden acabar en cualquier cifra | limitarlos a 3, 6 y 9 enseñaría justo el error `T3-acaba-369` |
 | **Caldero tapado** (mundo 5, etapa 2+): el alumno dice cuánto suman | es la única forma de detectar de verdad `T3-suma-mal` |
-| **Lupa de patrones** en la Criba | comparar las columnas del 2, 5 y 10 con las diagonales del 3 |
+| **Lupa de patrones** en el mapa | comparar las columnas del 2, 5 y 10 con las diagonales del 3 |
 | **Los cuatro criterios desde la primera etapa**, etapas de 5, 5 y 6 y jefes de 4 escudos | pedido del profe: las etapas largas y de un solo divisor aburrían |
 | La dificultad sube sobre todo con las cifras y la velocidad (sin quitar trampas, formatos ni especiales) | pedido del profe; el 3 mantiene la suma ≤ 30 |
 | El poder no está en Práctica, Reto del día ni Código | en los retos toda la clase compara los mismos números |
@@ -71,7 +71,7 @@ La velocidad sube de ×1 (primera etapa) a ×1,3 (último jefe) y un 3 % más co
 - **Una etiqueta por carril en la pizarra:** descartada tras probarla (se solapaban).
 - **Cámara isométrica:** no llegó a probarse; la cámara en diagonal ya separa bien los números.
 - **Truco de experto del 3** (saltarse 3, 6 y 9): opcional en el documento; no incluido.
-- **Ambientación propia alrededor de cada zona de la Criba:** no hecha; cada mundo tiene su bandera y su baldosa de jefe.
+- **Ambientación propia alrededor de cada zona del mapa:** no hecha; cada mundo tiene su bandera y su baldosa de jefe.
 
 ## Ideas para más adelante
 

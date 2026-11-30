@@ -154,6 +154,8 @@ html.vertical #p-mapa { grid-template: "cab" auto "hueco" minmax(0, 1fr) "panel"
 .criba-cab { grid-area: cab; display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
 .criba-cab h2 { font-size: 2.1rem; color: #fff; -webkit-text-stroke: .3rem #1b2352; paint-order: stroke fill; margin-right: auto; }
 #criba-patrones { display: flex; gap: .35rem; }
+/* en vertical van en su propia línea, centrados */
+html.vertical #criba-patrones { width: 100%; justify-content: center; }
 #criba-patrones button { width: 3.2rem; height: 3.2rem; font-size: 2.7rem; border-radius: .8rem; display: flex; align-items: center; justify-content: center; background: rgba(27, 35, 82, .75); border: .16rem solid transparent; }
 #criba-patrones button.activo { border-color: var(--oro); background: #fff; }
 #criba-hueco { grid-area: hueco; min-height: 0; min-width: 0; }
@@ -176,7 +178,7 @@ html.horizontal .pantalla > .criba-panel { align-self: stretch; justify-content:
 .criba-etapas .estrellas { display: flex; gap: .05rem; font-size: .9rem; }
 .criba-etapas .ico { color: rgba(255, 255, 255, .3); }
 .criba-etapas .ico.si { color: var(--oro); }
-.criba-info { min-height: 2.2em; display: flex; align-items: center; justify-content: center; gap: .35rem; text-align: center; font-size: 1rem; line-height: 1.3; flex-wrap: wrap; }
+.criba-info { min-height: 4.2em; display: flex; align-items: center; justify-content: center; gap: .35rem; text-align: center; font-size: 1rem; line-height: 1.3; flex-wrap: wrap; }
 .criba-info .ico-runa { width: 2rem; height: 2rem; }
 .criba-info > span { flex: 1; }
 

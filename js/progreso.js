@@ -1,5 +1,5 @@
 // Resto Cero · Progreso del alumno en localStorage, versionado y con migración. Sin servidor ni cuentas.
-import { TRAMPAS } from './preguntas.js?v=1.2.1';
+import { TRAMPAS } from './preguntas.js?v=1.2.2';
 
 const CLAVE = 'restocero.guardado', VERSION = 1;
 
@@ -13,7 +13,6 @@ const base = () => ({
   criba: {},       // divisor → etapas conquistadas (0..3)
   guardianVisto: {},
   gemas: 0,
-  poder: { n: 0, carga: 0 }, // poderes acumulados en la Aventura y aciertos seguidos hacia el siguiente
   tienda: { comprado: ['sin', 'blanco', 'chispas'], gorro: 'sin', color: 'blanco', estela: 'chispas' },
   restidex: {},    // "d-r" → { n, brillante, ej: [números] }
   logros: {},
@@ -128,7 +127,7 @@ export const LOGROS = {
   'calderona': { nombre: 'Calderona aprueba', texto: '15 sumas mágicas perfectas.', gemas: 50 },
   'sin-restos': { nombre: 'Sin restos', texto: 'Una etapa sin perder ninguna vida.', gemas: 30 },
   'racha-15': { nombre: 'Imparable', texto: 'Racha de 15 respuestas.', gemas: 30 },
-  'criba': { nombre: 'La Criba despierta', texto: 'Conquista las cuatro runas en el mapa.', gemas: 80 },
+  'criba': { nombre: 'Los divisores despiertan', texto: 'Conquista las cuatro runas en el mapa.', gemas: 80 },
   'coleccion': { nombre: 'Coleccionista', texto: 'Repara las 16 especies de Restitos.', gemas: 150 },
   'rey': { nombre: 'Resto cero', texto: 'Vence al Rey Resto.', gemas: 200 },
   'experto': { nombre: 'Cuentarestos', texto: '10 restos exactos en el modo experto.', gemas: 60 },

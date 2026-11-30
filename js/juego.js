@@ -1,14 +1,14 @@
 // Resto Cero · Reglas de la partida: oleadas, las actividades, especiales, jefes y modos. Todo el tiempo va con el
 // reloj del juego (pausa y explicaciones lo congelan).
-import * as Es from './escena.js?v=1.2.1';
-import { THREE } from './modelos.js?v=1.2.1';
-import * as Et from './etiquetas.js?v=1.2.1';
-import * as Ex from './explicaciones.js?v=1.2.1';
-import * as Pr from './progreso.js?v=1.2.1';
-import { sfx, musica } from './audio.js?v=1.2.1';
-import { Generador, configEtapa, preguntaPorque, formatear, sumaCifras, diagnosticar, diagnosticarMulti, cifrasDe, textoSiNo, correctasDe } from './preguntas.js?v=1.2.1';
-import { guionFallo, enPalabras } from './guiones.js?v=1.2.1';
-import { runa, ICONOS, COLOR } from './iconos.js?v=1.2.1';
+import * as Es from './escena.js?v=1.2.2';
+import { THREE } from './modelos.js?v=1.2.2';
+import * as Et from './etiquetas.js?v=1.2.2';
+import * as Ex from './explicaciones.js?v=1.2.2';
+import * as Pr from './progreso.js?v=1.2.2';
+import { sfx, musica } from './audio.js?v=1.2.2';
+import { Generador, configEtapa, preguntaPorque, formatear, sumaCifras, diagnosticar, diagnosticarMulti, cifrasDe, textoSiNo, correctasDe } from './preguntas.js?v=1.2.2';
+import { guionFallo, enPalabras } from './guiones.js?v=1.2.2';
+import { runa, ICONOS, COLOR } from './iconos.js?v=1.2.2';
 
 const $ = (s) => document.querySelector(s);
 export const J = { activo: false, ficha: 0, reto: null, pausado: false, explicando: false, congelado: false };
@@ -87,18 +87,16 @@ function hudPoder() {
   b.querySelectorAll('i').forEach((p, i) => p.classList.toggle('on', J.poderes >= PODER_MAX || i < J.carga));
   b.setAttribute('aria-label', J.poderes ? `Usar el poder (tienes ${J.poderes})` : `Poder: ${J.carga} de ${PODER_CADA} aciertos seguidos`);
 }
-// En la Aventura el poder se guarda y se acumula de una etapa a otra.
-function guardarPoder() { if (J.modo === 'aventura') { Pr.P.poder = { n: J.poderes, carga: J.carga }; Pr.guardar(); } }
+// Cada nivel o partida empieza sin poderes: no se guardan de uno a otro.
 function cargarPoder() {
   if (!conPoder() || J.poderes >= PODER_MAX) return;
   if (++J.carga >= PODER_CADA) { J.carga = 0; J.poderes++; J.poderNuevo = true; sfx.frenesi(); }
-  guardarPoder(); hudPoder();
+  hudPoder();
 }
 function usarPoder() {
   const r = J.reto;
   if (!J.poderes || !r || r.estado !== 'esperando' || !J.responder || r.q.tipo === 'porque') return false;
   J.poderes--; J.poderNuevo = false;
-  guardarPoder();
   r.estado = 'resolviendo';
   hudPoder();
   J.responder({ poder: true });
@@ -156,7 +154,7 @@ export function empezar(op) {
   Object.assign(J, {
     activo: true, op, modo: op.modo, reto: null, cola: [], giganteHecho: false, pausado: false, explicando: false,
     puntos: 0, racha: 0, mejorRacha: 0, hechas: 0, frenesi: 0, fallosVida: 0, restitos: [], logros: [], responder: null,
-    poderes: op.modo === 'aventura' ? Pr.P.poder.n : 0, carga: op.modo === 'aventura' ? Pr.P.poder.carga : 0, poderNuevo: false,
+    poderes: 0, carga: 0, poderNuevo: false,
     informe: new Pr.Informe(op.nombreModo), tiempo: op.duracion ?? null, total: op.total || 0,
     vidasMax: op.vidas ?? 4, vidas: op.vidas ?? 4, cfg: op.cfg, desde: performance.now(),
   });
@@ -195,7 +193,7 @@ async function terminar(victoria, ficha) {
   J.reto = null; J.responder = null; barra(''); mecha(null);
   if (victoria) { sfx.fanfarria(); Es.heroeCelebra(); }
   else { sfx.derrota(); Es.heroeCae(); }
-  await esperar(victoria ? 1.3 : 1.8);
+  await esperar(victoria ? 1.3 : 2.6);
   if (ficha !== J.ficha) return;
   J.activo = false;
   Es.E.zoomCerca = 0;
@@ -229,7 +227,7 @@ function acierto() {
   if (J.racha >= 15) premiar('racha-15');
   hudRacha();
 }
-function romperRacha() { J.racha = 0; J.frenesi = 0; Es.E.zoomCerca = 0; hudRacha(); if (J.carga) { J.carga = 0; guardarPoder(); hudPoder(); } }
+function romperRacha() { J.racha = 0; J.frenesi = 0; Es.E.zoomCerca = 0; hudRacha(); if (J.carga) { J.carga = 0; hudPoder(); } }
 function perderVida() {
   Es.heroeHerido(); Es.temblor(0.75); peligro(); sfx.golpe();
   if (J.vidasMax > 0) { J.vidas = Math.max(0, J.vidas - 1); hudCorazones(); }
@@ -308,7 +306,6 @@ function etiquetaDe(reto, extra = {}) {
 }
 function aparecer(reto, opciones = {}) {
   const q = reto.q, id = idMonstruo();
-  Es.centrar(false);
   const gigante = reto.especial === 'gigante';
   const quieto = J.modo === 'practica' || q.tipo === 'construye' || (q.tipo === 'suma' && J.cfg.etapa === 1);
   const p0 = quieto ? 0.66 : opciones.p ?? 0.1;
@@ -455,7 +452,7 @@ async function bucleNormal(ficha) {
   }
   if (ficha !== J.ficha) return;
   const victoria = J.vidasMax === 0 || J.vidas > 0;
-  terminar(J.modo === 'subita' || J.modo === 'experto' ? true : victoria, ficha);
+  terminar(victoria, ficha); // quedarse sin vidas es perder, también en Muerte súbita y en «¿Cuánto sobra?»
 }
 
 async function retoPorque(base, ficha) {
@@ -471,8 +468,7 @@ async function retoPorque(base, ficha) {
 // Los cuatro en fila de cara a la cámara (mismo orden que los botones), escalonados para que no se tapen los números.
 function aparecerIntruso(reto) {
   const q = reto.q;
-  // dos columnas y dos filas, cada cartel hacia fuera (en vertical, con la escena centrada)
-  Es.centrar(true);
+  // dos columnas y dos filas, cada cartel hacia fuera
   const posiciones = Es.E.vertical
     ? [[-1.35, -13], [1.35, -13], [-1.35, -5.6], [1.35, -5.6]]
     : [[-1.6, -9], [3.4, -9], [-1.2, -3.2], [3.8, -3.2]];

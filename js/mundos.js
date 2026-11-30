@@ -1,6 +1,6 @@
 // Resto Cero · Los seis mundos: islas flotantes sobre un mar de nubes, cada una con su paleta y su decorado.
 // El decorado es estático: se instancia por modelo y las piezas sueltas se funden por material.
-import { THREE, mergeGeometries, copiaEstatica, listo } from './modelos.js?v=1.2.1';
+import { THREE, mergeGeometries, copiaEstatica, listo } from './modelos.js?v=1.2.2';
 
 export const MUNDOS_3D = {
   prados: {
@@ -151,6 +151,155 @@ function gaviotas(grupo, animados, n, r) {
     });
     for (const x of piezas) x.instanceMatrix.needsUpdate = true;
   });
+}
+
+// ---------- vida en los escenarios: cada mundo se mueve a su manera ----------
+// El molino viene en una sola pieza: se separan las aspas (lo fino que sobresale por delante, alrededor del eje).
+// Medidas del propio modelo (Z hacia arriba, el frente mira a -Y).
+const EJE_MOLINO = new THREE.Vector3(0, -0.0037, 0.00915);
+function girarAspas(molino, animados) {
+  const mallas = [];
+  molino.traverse((o) => { if (o.isMesh && o.geometry.index && /^(Wood|Fabric)$/.test(o.material.name)) mallas.push(o); }); // las aspas son de madera y tela
+  for (const o of mallas) {
+    const geo = o.geometry, p = geo.attributes.position, idx = geo.index.array;
+    const sitio = new Map(), padre = new Int32Array(p.count);
+    const mismo = new Int32Array(p.count);
+    for (let i = 0; i < p.count; i++) {
+      const k = `${p.getX(i).toFixed(6)},${p.getY(i).toFixed(6)},${p.getZ(i).toFixed(6)}`;
+      if (!sitio.has(k)) sitio.set(k, i);
+      mismo[i] = sitio.get(k); padre[i] = i;
+    }
+    const raiz = (x) => { while (padre[x] !== x) { padre[x] = padre[padre[x]]; x = padre[x]; } return x; };
+    for (let t = 0; t < idx.length; t += 3) { const a = raiz(mismo[idx[t]]); padre[raiz(mismo[idx[t + 1]])] = a; padre[raiz(mismo[idx[t + 2]])] = a; }
+    const fuera = new Set(); // piezas que no son aspas
+    for (let t = 0; t < idx.length; t++) {
+      const i = idx[t], x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      if (y < -0.0042 || y > -0.0033 || z < 0.0022 || Math.hypot(x, z - EJE_MOLINO.z) > 0.0072) fuera.add(raiz(mismo[i]));
+    }
+    const quietas = [], aspas = [];
+    for (let t = 0; t < idx.length; t += 3) (fuera.has(raiz(mismo[idx[t]])) ? quietas : aspas).push(idx[t], idx[t + 1], idx[t + 2]);
+    if (!aspas.length) continue;
+    const parte = (indices) => { const g = geo.clone(); g.setIndex(indices); return g; };
+    const giran = parte(aspas).translate(-EJE_MOLINO.x, -EJE_MOLINO.y, -EJE_MOLINO.z);
+    o.geometry = parte(quietas); o.userData.propio = true;
+    const rueda = new THREE.Group(), m = new THREE.Mesh(giran, o.material);
+    m.castShadow = o.castShadow; m.userData.propio = true;
+    rueda.position.copy(EJE_MOLINO); rueda.position.y -= 0.00045; rueda.add(m); o.add(rueda);
+    animados.push((dt) => { rueda.rotation.y += dt * 0.9; });
+  }
+}
+// Mariposas y murciélagos: dos alas que baten, revoloteando alrededor de un punto.
+function revoloteo(grupo, animados, r, { n, color, tam, alto, batido, deriva }) {
+  const ala = (lado) => {
+    const g = new THREE.BufferGeometry();
+    const v = [0, 0, 0.1, 0.34 * lado, 0, 0.26, 0.28 * lado, 0, -0.04, 0, 0, 0.1, 0.28 * lado, 0, -0.04, 0, 0, -0.08, 0, 0, -0.08, 0.28 * lado, 0, -0.04, 0.22 * lado, 0, -0.24];
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3));
+    g.computeVertexNormals();
+    return g;
+  };
+  const piezas = [1, -1].map((l) => {
+    const m = new THREE.InstancedMesh(ala(l), new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide }), n);
+    m.frustumCulled = false; m.userData.propio = true; grupo.add(m);
+    return m;
+  });
+  const bichos = Array.from({ length: n }, (_, i) => {
+    const c = new THREE.Color(Array.isArray(color) ? color[i % color.length] : color);
+    piezas.forEach((p) => p.setColorAt(i, c));
+    return { x: (i % 2 ? 1 : -1) * (3.2 + r() * 4.5), z: -13 + r() * 12, y: alto[0] + r() * (alto[1] - alto[0]), f: r() * 6.28, v: 0.5 + r() * 0.5 };
+  });
+  const m = new THREE.Matrix4(), a = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), p = new THREE.Vector3(), s = new THREE.Vector3(tam, tam, tam);
+  animados.push((dt, t) => {
+    bichos.forEach((b, i) => {
+      const k = t * b.v + b.f;
+      p.set(b.x + Math.sin(k * 0.7) * deriva, b.y + Math.sin(k * 2.3) * 0.25 + Math.sin(t * batido * 0.5 + b.f) * 0.05, b.z + Math.cos(k * 0.5) * deriva);
+      // miran hacia donde van
+      e.set(0.25, Math.atan2(Math.cos(k * 0.7) * 0.7, -Math.sin(k * 0.5) * 0.5), 0);
+      q.setFromEuler(e); m.compose(p, q, s);
+      const bate = Math.sin(t * batido + b.f) * 1.0;
+      piezas[0].setMatrixAt(i, a.makeRotationZ(bate).premultiply(m));
+      piezas[1].setMatrixAt(i, a.makeRotationZ(-bate).premultiply(m));
+    });
+    piezas.forEach((x) => { x.instanceMatrix.needsUpdate = true; });
+  });
+}
+// Humo que sube, engorda y se deshace (chimeneas y volcán).
+function humo(grupo, animados, bocas, { color, n, tam, altura, opacidad = 0.5 }) {
+  const total = bocas.length * n;
+  const m = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({ color, transparent: true, opacity: opacidad, depthWrite: false }), total);
+  m.frustumCulled = false; m.userData.propio = true; grupo.add(m);
+  const mat = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+  animados.push((dt, t) => {
+    let i = 0;
+    for (const boca of bocas) {
+      for (let k = 0; k < n; k++, i++) {
+        const u = (t * 0.12 + k / n) % 1; // 0 al salir, 1 al deshacerse
+        p.set(boca.x + u * altura * 0.35 + Math.sin(k * 7 + t) * tam * 0.4 * u, boca.y + u * altura, boca.z + Math.cos(k * 5) * tam * 0.5 * u);
+        s.setScalar(tam * (0.35 + u * 1.3) * Math.min(1, (1 - u) * 3));
+        mat.compose(p, q, s);
+        m.setMatrixAt(i, mat);
+      }
+    }
+    m.instanceMatrix.needsUpdate = true;
+  });
+}
+// El resplandor de los faroles titila (todos en una sola llamada de dibujo).
+function resplandor(grupo, animados, puntos) {
+  if (!puntos.length) return;
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d'), grad = x.createRadialGradient(32, 32, 2, 32, 32, 30);
+  grad.addColorStop(0, 'rgba(255,238,170,1)'); grad.addColorStop(0.4, 'rgba(255,170,60,.45)'); grad.addColorStop(1, 'rgba(255,140,40,0)');
+  x.fillStyle = grad; x.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(puntos.flatMap((p) => [p.x, p.y, p.z])), 3));
+  const mat = new THREE.PointsMaterial({ map: tex, size: 1.5, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const o = new THREE.Points(geo, mat); o.userData.propio = true; grupo.add(o);
+  animados.push((dt, t) => { const f = Math.sin(t * 9) * 0.08 + Math.sin(t * 23 + 1) * 0.06; mat.opacity = 0.75 + f; mat.size = 1.5 + f * 1.6; });
+}
+// Peces que saltan fuera del agua de vez en cuando.
+function peces(grupo, animados, r) {
+  const cuerpo = new THREE.SphereGeometry(0.35, 10, 8).scale(0.45, 0.7, 1.5);
+  const cola = new THREE.ConeGeometry(0.28, 0.45, 4).rotateX(Math.PI / 2).scale(0.2, 1, 1).translate(0, 0, -0.68);
+  const geo = mergeGeometries([cuerpo.toNonIndexed(), cola.toNonIndexed()]);
+  const lista = [0, 1, 2].map((i) => {
+    const o = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: ['#ff9d2a', '#d7e3ee', '#ff6f61'][i], roughness: 0.4, metalness: 0.2 }));
+    o.userData.propio = true; o.visible = false; grupo.add(o);
+    return { o, lado: i % 2 ? 1 : -1, espera: 1 + i * 1.7, t: 0, x: 0, z: 0 };
+  });
+  animados.push((dt) => {
+    for (const p of lista) {
+      if (!p.o.visible) {
+        p.espera -= dt;
+        if (p.espera > 0) continue;
+        p.o.visible = true; p.t = 0; p.x = p.lado * (13.6 + r() * 3.5); p.z = -15 + r() * 14;
+      }
+      p.t += dt / 1.3;
+      p.o.position.set(p.x, -1.4 + Math.sin(Math.min(1, p.t) * Math.PI) * 2.4, p.z + (p.t - 0.5) * 2.6);
+      p.o.rotation.x = (p.t - 0.5) * 2.4; // sube de cabeza y entra de cabeza
+      if (p.t >= 1) { p.o.visible = false; p.espera = 2 + r() * 4; }
+    }
+  });
+}
+// Banderas que ondean en lo alto de las torres.
+function banderas(grupo, animados, puntos, color) {
+  for (const [i, punto] of puntos.entries()) {
+    const mastil = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.2, 6), estandar({ color: '#e8d9a8' }));
+    mastil.position.copy(punto); mastil.position.y += 1; mastil.userData.propio = true; grupo.add(mastil);
+    const tela = new THREE.PlaneGeometry(1.9, 1.05, 12, 1).translate(0.95, 0, 0);
+    const o = new THREE.Mesh(tela, new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide, roughness: 0.8, emissive: color, emissiveIntensity: 0.2 }));
+    o.position.copy(punto); o.position.y += 1.55; o.userData.propio = true; grupo.add(o);
+    const base = Float32Array.from(tela.attributes.position.array);
+    animados.push((dt, t) => {
+      const p = tela.attributes.position;
+      for (let k = 0; k < p.count; k++) {
+        const x = base[k * 3];
+        p.setZ(k, Math.sin(x * 3.2 - t * 5 + i) * 0.17 * x);
+        p.setY(k, base[k * 3 + 1] * (1 - x * 0.18));
+      }
+      p.needsUpdate = true;
+      tela.computeVertexNormals();
+    });
+  }
 }
 
 export function rngSemilla(s) { return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }
@@ -379,18 +528,38 @@ export function construirMundo(clave, camino, calidad) {
       copias.push(c);
     }
   }
-  const oscuro = new Map();
+  const oscuro = new Map(), tejados = [], torres = [];
   for (const f of T.fijos) {
     const c = copiaEstatica(f.m, f.alto);
     if (!c) continue;
     c.position.set(f.x, f.y || 0, f.z); c.rotation.y = f.ry || 0;
     if (f.oscuro) c.traverse((o) => { if (o.isMesh) { if (!oscuro.has(o.material)) { const m = o.material.clone(); m.color.multiplyScalar(0.32); oscuro.set(o.material, m); } o.material = oscuro.get(o.material); } });
     c.userData.sombra = Math.abs(f.x) < 20 && f.z > -30;
+    c.updateMatrixWorld(true);
+    if (/casa|torre|castillo|montana/.test(f.m)) {
+      const caja = new THREE.Box3().setFromObject(c), cima = new THREE.Vector3(f.x, caja.max.y, f.z);
+      if (f.m === 'casa-1') tejados.push(cima.setY(caja.max.y - 0.2));
+      else if (f.m === 'torre-1' || f.m === 'castillo') torres.push(cima.setY(caja.max.y - 0.6));
+      else if (!tejados.volcan) tejados.volcan = cima.setY(caja.max.y - 1.5);
+    }
+    if (f.giro) { g.add(c); girarAspas(c, animados); continue; }
     if (f.mece) { g.add(c); const y0 = c.position.y, fase = r() * 6; animados.push((dt, t) => { c.position.y = y0 + Math.sin(t * 1.1 + fase) * 0.16; c.rotation.z = Math.sin(t * 0.8 + fase) * 0.04; }); continue; }
     copias.push(c);
   }
+  const faroles = [...copias, ...g.children].filter((c) => c.userData && c.userData.modelo === 'farol')
+    .map((c) => { c.updateMatrixWorld(true); const caja = new THREE.Box3().setFromObject(c); return new THREE.Vector3(c.position.x, caja.min.y + (caja.max.y - caja.min.y) * 0.62, c.position.z); });
   optimizar(g, copias);
   if (T.aves) gaviotas(g, animados, T.aves, r);
+  if (clave === 'prados') revoloteo(g, animados, r, { n: 9, color: ['#ffd23f', '#ff7ab0', '#ffffff', '#7cc8ff'], tam: 0.75, alto: [0.7, 2.2], batido: 13, deriva: 1.3 });
+  if (clave === 'muelle') peces(g, animados, r);
+  if (clave === 'mercado') humo(g, animados, tejados, { color: '#f4ece6', n: 7, tam: 0.55, altura: 4.5 });
+  if (clave === 'mercado' || clave === 'ciudadela') resplandor(g, animados, faroles);
+  if (clave === 'cruce') revoloteo(g, animados, r, { n: 7, color: '#2a1c3d', tam: 1.5, alto: [3.5, 6.5], batido: 9, deriva: 3 });
+  if (clave === 'volcan' && tejados.volcan) humo(g, animados, [tejados.volcan], { color: '#5a4a52', n: 12, tam: 2.6, altura: 15, opacidad: 0.7 });
+  // sitios junto al camino (a `lado` unidades y a la altura `t` del recorrido): ahí la cámara siempre los ve
+  const orilla = (t, lado) => new THREE.Vector3().copy(camino.desde).lerp(camino.hasta, t).add(new THREE.Vector3(-dir.z, 0, dir.x).normalize().multiplyScalar(lado));
+  if (clave === 'volcan') humo(g, animados, [orilla(0.25, 4.4), orilla(0.5, -4.6), orilla(0.68, 5)], { color: '#c9b2ba', n: 9, tam: 0.38, altura: 3.4, opacidad: 0.34 });
+  if (clave === 'ciudadela') banderas(g, animados, [...torres, orilla(0.28, 4), orilla(0.28, -4), orilla(0.6, 4.2), orilla(0.6, -4.2)], '#d92b3a');
   return { grupo: g, animados, tema: T };
 }
 

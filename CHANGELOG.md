@@ -1,5 +1,15 @@
 # Cambios de Resto Cero
 
+## v1.2.2 · 2026-11-30 · Poderes desde cero, celebración quieta y cámara fija
+
+- En Muerte súbita y «¿Cuánto sobra?», perder suena a derrota y Cero cae (antes se celebraba).
+- Cada nivel empieza sin poderes (antes se guardaban y se empezaba con tres).
+- En la celebración Cero ya no salta ni se balancea.
+- En móvil la cámara ya no se desplaza de lado según el tipo de pregunta.
+- El mapa «La Criba» pasa a llamarse «Divisores», y sus runas salen centradas en vertical.
+- Bajo las etapas del mapa se lee la regla de la última runa tocada.
+- Escenarios con vida: aspas del molino, mariposas, peces que saltan, humo, faroles que titilan, murciélagos y banderas.
+
 ## v1.2.1 · 2026-11-30 · Menú en móvil, Rey Resto temible y celebración
 
 - **Menú en móvil:** más compacto y abajo, con Cero entero a la vista (también en apaisado).

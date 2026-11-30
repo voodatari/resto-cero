@@ -1,17 +1,17 @@
 // Resto Cero · Pantallas, menús y flujo.
-import * as Es from './escena.js?v=1.2.1';
-import * as Et from './etiquetas.js?v=1.2.1';
-import * as Ex from './explicaciones.js?v=1.2.1';
-import * as J from './juego.js?v=1.2.1';
-import * as Gr from './grupo.js?v=1.2.1';
-import * as Mapa from './mapa.js?v=1.2.1';
-import * as Pr from './progreso.js?v=1.2.1';
-import { sfx, musica, volumenes, precargarMusica } from './audio.js?v=1.2.1';
-import { MUNDOS, configEtapa, configLibre, codificarReto, descodificarReto, semillaDelDia, formatear, DIVISORES } from './preguntas.js?v=1.2.1';
-import { runa, ICONOS, COLOR } from './iconos.js?v=1.2.1';
-import { sinScroll, ajustarVisibles } from './ajuste.js?v=1.2.1';
+import * as Es from './escena.js?v=1.2.2';
+import * as Et from './etiquetas.js?v=1.2.2';
+import * as Ex from './explicaciones.js?v=1.2.2';
+import * as J from './juego.js?v=1.2.2';
+import * as Gr from './grupo.js?v=1.2.2';
+import * as Mapa from './mapa.js?v=1.2.2';
+import * as Pr from './progreso.js?v=1.2.2';
+import { sfx, musica, volumenes, precargarMusica } from './audio.js?v=1.2.2';
+import { MUNDOS, configEtapa, configLibre, codificarReto, descodificarReto, semillaDelDia, formatear, DIVISORES } from './preguntas.js?v=1.2.2';
+import { runa, ICONOS, COLOR } from './iconos.js?v=1.2.2';
+import { sinScroll, ajustarVisibles } from './ajuste.js?v=1.2.2';
 
-const VERSION = '1.2.1';
+const VERSION = '1.2.2';
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 const P = Pr.P;
@@ -115,7 +115,7 @@ let vineta = 0, despuesHistoria = null;
 async function historia(despues = menu) {
   despuesHistoria = despues;
   await Es.cargarEspecies();
-  const { cargarVarios } = await import('./modelos.js?v=1.2.1');
+  const { cargarVarios } = await import('./modelos.js?v=1.2.2');
   await cargarVarios(['j-demonio']);
   vineta = 0;
   ver('p-historia');
@@ -388,7 +388,7 @@ function mostrarResultado(r, posicion) {
     </div>
     <div class="res-extra">${posicion ? `<span class="logro">Puesto ${posicion} del ranking</span>` : ''}${nuevos ? `<span>${nuevos} Restito${nuevos > 1 ? 's' : ''} nuevo${nuevos > 1 ? 's' : ''}</span>` : ''}${r.logros.map((l) => `<span class="logro">${l.nombre}</span>`).join('')}</div>
     <div class="fila-botones">
-      <button type="button" class="btn btn-gris" data-res="${op.modo === 'aventura' ? 'mapa' : 'menu'}">${op.modo === 'aventura' ? 'La Criba' : 'Menú'}</button>
+      <button type="button" class="btn btn-gris" data-res="${op.modo === 'aventura' ? 'mapa' : 'menu'}">${op.modo === 'aventura' ? 'Divisores' : 'Menú'}</button>
       <button type="button" class="btn btn-azul" data-res="repetir">Repetir</button>
       ${siguiente ? '<button type="button" class="btn btn-oro" data-res="siguiente">Siguiente</button>' : ''}
     </div>

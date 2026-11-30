@@ -1,9 +1,9 @@
 // Resto Cero · Textos sobre los Restitos. Son HTML (no sprites 3D): nítidos, del mismo tamaño siempre y colocados
 // una vez por fotograma, después de dibujar, con la cámara de ese fotograma. Cada cifra es un elemento propio.
-import * as Es from './escena.js?v=1.2.1';
-import { sfx } from './audio.js?v=1.2.1';
-import { formatear, sumaCifras, TABLA_3 } from './preguntas.js?v=1.2.1';
-import { runa } from './iconos.js?v=1.2.1';
+import * as Es from './escena.js?v=1.2.2';
+import { sfx } from './audio.js?v=1.2.2';
+import { formatear, sumaCifras, TABLA_3 } from './preguntas.js?v=1.2.2';
+import { runa } from './iconos.js?v=1.2.2';
 
 const cont = () => document.getElementById('etiquetas');
 const mapa = new Map();

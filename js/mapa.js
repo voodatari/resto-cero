@@ -1,10 +1,11 @@
 // Resto Cero · La Criba: el mapa de la Aventura es una tabla del 1 al 100 gigante y viva sobre un mar de nubes.
 // Cada etapa superada conquista las baldosas de los múltiplos de su criterio (tres tramos: 1-30, 31-70 y 71-100).
-import * as Es from './escena.js?v=1.2.1';
-import { THREE, mergeGeometries, liberarCopia } from './modelos.js?v=1.2.1';
-import * as Pr from './progreso.js?v=1.2.1';
-import { sfx } from './audio.js?v=1.2.1';
-import { runa, COLOR } from './iconos.js?v=1.2.1';
+import * as Es from './escena.js?v=1.2.2';
+import { THREE, mergeGeometries, liberarCopia } from './modelos.js?v=1.2.2';
+import * as Pr from './progreso.js?v=1.2.2';
+import { sfx } from './audio.js?v=1.2.2';
+import { runa, COLOR } from './iconos.js?v=1.2.2';
+import { REGLAS } from './guiones.js?v=1.2.2';
 
 export const MUNDO_RUNA = { 1: 2, 2: 10, 3: 5, 5: 3 };
 const FILAS_ETAPA = [0, 3, 7, 10];
@@ -190,12 +191,22 @@ function actualizar(dt, real) {
   });
 }
 
+// Bajo las etapas se lee la regla de la última runa tocada (al principio, la del mundo elegido).
+let ultimaRuna = null, vuelveRegla = 0;
+function pintarRegla() {
+  clearTimeout(vuelveRegla);
+  const d = ultimaRuna || (M && MUNDO_RUNA[M.mundo]) || 2;
+  document.getElementById('criba-info').innerHTML = `${runa(d)} <span>${REGLAS[d]}</span>`;
+}
 function tocar(n) {
   const info = document.getElementById('criba-info');
   const r = runasDe(n, M.mostrado);
   M.pulso[n - 1] = 1;
   sfx.baldosa((n - 1) % 10);
   info.innerHTML = r.length ? `<b>${n}</b> es divisible por ${r.map((d) => runa(d)).join('')}` : `<b>${n}</b> · de piedra${tramos(2) < 3 || tramos(3) < 3 || tramos(5) < 3 || tramos(10) < 3 ? ' (por ahora)' : ''}`;
+  // la respuesta de la baldosa se ve un momento y vuelve la regla
+  clearTimeout(vuelveRegla);
+  vuelveRegla = setTimeout(pintarRegla, 3500);
 }
 
 // «Lupa de patrones»: enciende solo un criterio, con su melodía.
@@ -204,10 +215,10 @@ export async function verPatron(d) {
   const mi = ++M.ficha;
   M.ver = M.ver === d ? null : d;
   M.sucio = true;
-  const info = document.getElementById('criba-info');
   document.querySelectorAll('#criba-patrones button').forEach((b) => b.classList.toggle('activo', Number(b.dataset.d) === M.ver));
-  if (!M.ver) { info.innerHTML = ''; return; }
-  info.innerHTML = '';
+  ultimaRuna = d;
+  pintarRegla();
+  if (!M.ver) return;
   for (let n = d; n <= 100; n += d) {
     if (!M || mi !== M.ficha || M.ver !== d) return;
     M.pulso[n - 1] = 1; sfx.baldosa((n - 1) % 10);
@@ -245,6 +256,7 @@ export async function conquistar() {
 export function irAMundo(m, salto = false) {
   if (!M) return;
   M.mundo = m;
+  pintarRegla();
   const [x, z] = posTile(CASAS[m - 1]);
   M.destino.set(x + 0.08, 0.7, z + 0.12);
   if (salto && M.heroe) M.heroe.grupo.position.copy(M.destino);
@@ -260,7 +272,6 @@ export function abrir(mundo, aspecto) {
   for (const d of [2, 3, 5, 10]) M.mostrado[d] = Math.min(Pr.P.criba[d] || 0, tramos(d));
   M.ver = null; M.ficha++;
   document.querySelectorAll('#criba-patrones button').forEach((b) => b.classList.remove('activo'));
-  document.getElementById('criba-info').innerHTML = '';
   for (let i = 0; i < 100; i++) M.alturas[i] = runasDe(i + 1, M.mostrado).length ? 1 : 0;
   M.w = 0;
   irAMundo(mundo, true);

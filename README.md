@@ -24,8 +24,8 @@ Los Restitos llegan con un número. Lanza la runa que corresponda antes de que l
 
 En táctil se usan los botones. También vale un mando (X = ÷2, Y = ÷3, B = ÷5, RB = ÷10, LB = No, RT = lanzar, LT = poder, Start = pausa).
 
-- **Aventura:** 6 mundos con 3 etapas cortas y un jefe gigante. Se preguntan los cuatro criterios desde el principio; según avanzas hay más cifras y más prisa. El mapa es **la Criba**, una tabla del 1 al 100 que se va iluminando.
-- **Poder:** 5 aciertos seguidos dan uno (hasta 3). Toca el rayo para barrer a los enemigos y saltar la pregunta.
+- **Aventura:** 6 mundos con 3 etapas cortas y un jefe gigante. Se preguntan los cuatro criterios desde el principio; según avanzas hay más cifras y más prisa. El mapa, **Divisores**, es una tabla del 1 al 100 que se va iluminando.
+- **Poder:** 5 aciertos seguidos en el mismo nivel dan uno. Toca el rayo para barrer a los enemigos y saltar la pregunta.
 - **Contrarreloj, Muerte súbita, Práctica, Reto del día** y **Código del profe** (todos juegan lo mismo).
 - **Pizarra 2-4 jugadores**, **Clase con la mano** y **¿Cuánto sobra?**
 - **Tienda, Restidex, logros, ranking** del aparato e **informe para el profe** que se copia al terminar.
@@ -57,7 +57,7 @@ node herramientas/servidor-local.js
 | `js/preguntas.js` · `js/guiones.js` | generador y textos de las explicaciones (puros, probables con Node) |
 | `js/juego.js` | oleadas, actividades, especiales, jefes y modos |
 | `js/escena.js` · `js/mundos.js` · `js/modelos.js` | todo lo 3D |
-| `js/mapa.js` | la Criba |
+| `js/mapa.js` | el mapa «Divisores» |
 | `js/etiquetas.js` · `js/explicaciones.js` | textos HTML anclados y reproductor |
 | `js/grupo.js` | pizarra y clase con la mano |
 | `js/audio.js` · `js/voz.js` | sonido y voz |

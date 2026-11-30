@@ -1,6 +1,6 @@
 // Resto Cero · Escena 3D (three.js r187). Aquí solo se dibuja: las reglas están en juego.js.
-import { THREE, mergeGeometries, cargarVarios, copiaAnimada, copiaEstatica, recolorear, teñir, liberarCopia, listo, alturaDe } from './modelos.js?v=1.2.1';
-import { MUNDOS_3D, modelosMundo, construirMundo, liberarMundo } from './mundos.js?v=1.2.1';
+import { THREE, mergeGeometries, cargarVarios, copiaAnimada, copiaEstatica, recolorear, teñir, liberarCopia, listo, alturaDe } from './modelos.js?v=1.2.2';
+import { MUNDOS_3D, modelosMundo, construirMundo, liberarMundo } from './mundos.js?v=1.2.2';
 import { RoomEnvironment } from './lib/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from './lib/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from './lib/addons/postprocessing/RenderPass.js';
@@ -421,7 +421,7 @@ export function quitarMonstruo(id) {
   liberarCopia(m); m.grupo.removeFromParent(); m.sombra.geometry?.dispose(); m.sombra.material?.dispose();
   if (E.objetivo === id) E.objetivo = null;
 }
-export function quitarTodos() { centrar(false); for (const id of [...E.actores.keys()]) quitarMonstruo(id); quitarJefe(); E.efectos.forEach((e) => e.fin && e.fin()); E.efectos.length = 0; }
+export function quitarTodos() { for (const id of [...E.actores.keys()]) quitarMonstruo(id); quitarJefe(); E.efectos.forEach((e) => e.fin && e.fin()); E.efectos.length = 0; }
 export function fijarObjetivo(id) { E.objetivo = id; }
 
 // El número se parte: el monstruo se estira, estalla en chispas y desaparece.
@@ -738,8 +738,6 @@ export function siguienteVistaJefe() {
     return;
   }
 }
-// En vertical la escena va desplazada a la derecha (hueco para el cartel); «El intruso» la quiere centrada.
-export function centrar(si) { if (!!E.centrada === si) return; E.centrada = si; ajustarProyeccion(); }
 // Huecos ocupados por la interfaz (px): la imagen se centra en la zona libre.
 export function margenes(arriba, abajo, derecha = 0) {
   if (Math.abs(E.margen.arriba - arriba) < 2 && Math.abs(E.margen.abajo - abajo) < 2 && Math.abs((E.margen.derecha || 0) - derecha) < 2) return;
@@ -769,8 +767,7 @@ function ajustarProyeccion(inmediato = false) {
   cam.aspect = asp;
   const fov = Math.min(78, Math.max(vfovAncho, base));
   const dy = juego ? Math.round((E.margen.abajo - E.margen.arriba) / 2) : 0;
-  // en vertical, los Restitos quedan a la derecha para que el cartel quepa a su izquierda
-  const dx = juego && !E.centrada && asp < 0.9 && E.vista === 'juego' ? -Math.round(w * 0.2) : 0; // el jefe, centrado
+  const dx = 0; // siempre centrada: desplazarla según la pregunta solo mareaba
   E.proyObj = { fov, dx, dy };
   if (inmediato || !E.proy) { E.proy = { ...E.proyObj }; VEL.fill(0, 6); }
   aplicarProyeccion();
@@ -971,8 +968,7 @@ function actualizar(dt, real) {
     h.mixer.update(dt);
     if (h.tAnim > 0) { h.tAnim -= dt; if (h.tAnim <= 0 && !h.caido && !E.fiesta) { h.estado = 'quieto'; h.reproducir(h.acc.quieto, { fundido: 0.2 }); } }
     if (E.camino) { const s = sitioHeroe(), k2 = 1 - Math.exp(-real * 4); h.grupo.position.x += (s.x - h.grupo.position.x) * k2; h.grupo.position.z += (s.z - h.grupo.position.z) * k2; }
-    h.grupo.position.y = SUELO_HEROE + (E.fiesta ? Math.abs(Math.sin(t * 5)) * 0.8 : 0);
-    if (E.fiesta) h.grupo.rotation.y = 0.35 + Math.sin(t * 2.5) * 0.5;
+    h.grupo.position.y = SUELO_HEROE;
     animarAspecto(h, t);
   }
 

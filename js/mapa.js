@@ -1,10 +1,10 @@
 // Resto Cero · La Criba: el mapa de la Aventura es una tabla del 1 al 100 gigante y viva sobre un mar de nubes.
 // Cada etapa superada conquista las baldosas de los múltiplos de su criterio (tres tramos: 1-30, 31-70 y 71-100).
-import * as Es from './escena.js?v=1.2.0';
-import { THREE, mergeGeometries, liberarCopia } from './modelos.js?v=1.2.0';
-import * as Pr from './progreso.js?v=1.2.0';
-import { sfx } from './audio.js?v=1.2.0';
-import { runa, COLOR } from './iconos.js?v=1.2.0';
+import * as Es from './escena.js?v=1.2.1';
+import { THREE, mergeGeometries, liberarCopia } from './modelos.js?v=1.2.1';
+import * as Pr from './progreso.js?v=1.2.1';
+import { sfx } from './audio.js?v=1.2.1';
+import { runa, COLOR } from './iconos.js?v=1.2.1';
 
 export const MUNDO_RUNA = { 1: 2, 2: 10, 3: 5, 5: 3 };
 const FILAS_ETAPA = [0, 3, 7, 10];

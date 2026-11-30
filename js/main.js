@@ -1,17 +1,17 @@
 // Resto Cero · Pantallas, menús y flujo.
-import * as Es from './escena.js?v=1.2.0';
-import * as Et from './etiquetas.js?v=1.2.0';
-import * as Ex from './explicaciones.js?v=1.2.0';
-import * as J from './juego.js?v=1.2.0';
-import * as Gr from './grupo.js?v=1.2.0';
-import * as Mapa from './mapa.js?v=1.2.0';
-import * as Pr from './progreso.js?v=1.2.0';
-import { sfx, musica, volumenes, precargarMusica } from './audio.js?v=1.2.0';
-import { MUNDOS, configEtapa, configLibre, codificarReto, descodificarReto, semillaDelDia, formatear, DIVISORES } from './preguntas.js?v=1.2.0';
-import { runa, ICONOS, COLOR } from './iconos.js?v=1.2.0';
-import { sinScroll, ajustarVisibles } from './ajuste.js?v=1.2.0';
+import * as Es from './escena.js?v=1.2.1';
+import * as Et from './etiquetas.js?v=1.2.1';
+import * as Ex from './explicaciones.js?v=1.2.1';
+import * as J from './juego.js?v=1.2.1';
+import * as Gr from './grupo.js?v=1.2.1';
+import * as Mapa from './mapa.js?v=1.2.1';
+import * as Pr from './progreso.js?v=1.2.1';
+import { sfx, musica, volumenes, precargarMusica } from './audio.js?v=1.2.1';
+import { MUNDOS, configEtapa, configLibre, codificarReto, descodificarReto, semillaDelDia, formatear, DIVISORES } from './preguntas.js?v=1.2.1';
+import { runa, ICONOS, COLOR } from './iconos.js?v=1.2.1';
+import { sinScroll, ajustarVisibles } from './ajuste.js?v=1.2.1';
 
-const VERSION = '1.2.0';
+const VERSION = '1.2.1';
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 const P = Pr.P;
@@ -42,10 +42,18 @@ function medirMargenes() {
   } else if (pantalla === 'p-clase') {
     const a = $('#p-clase .cl-arriba'), b = $('#p-clase .cl-abajo');
     if (a && b) Es.margenes(a.getBoundingClientRect().bottom * 0.75, innerHeight - b.getBoundingClientRect().top);
-  } else if (pantalla === 'p-tienda') {
-    const r = $('#tienda').getBoundingClientRect();
-    if (innerHeight > innerWidth * 1.05) Es.margenes(0, innerHeight - r.top); else Es.margenes(0, 0, innerWidth - r.left);
-  } else Es.margenes(0, 0);
+  } else if (pantalla === 'p-tienda') margenesDePanel($('#tienda'));
+  else if (pantalla === 'p-menu' && menuApretado()) { if (Es.E.vista !== 'tienda') Es.vista('tienda'); margenesDePanel($('#p-menu .panel')); }
+  else {
+    if (pantalla === 'p-menu' && Es.E.vista !== 'menu') Es.vista('menu');
+    Es.margenes(0, 0);
+  }
+}
+// Pantallas estrechas o muy bajas: Cero se encuadra en el hueco que deja el panel (encima o al lado).
+const menuApretado = () => innerHeight > innerWidth * 1.05 || innerHeight < 520;
+function margenesDePanel(panel) {
+  const r = panel.getBoundingClientRect();
+  if (innerHeight > innerWidth * 1.05) Es.margenes(0, innerHeight - r.top); else Es.margenes(0, 0, innerWidth - r.left);
 }
 addEventListener('resize', () => { ajustar(); setTimeout(ajustar, 300); });
 
@@ -82,7 +90,7 @@ async function mundo(clave) {
 // ---------- menú ----------
 function menu() {
   J.salir(); Gr.terminarPizarra(); Gr.terminarClase(); Es.fiesta(false);
-  Es.heroeLevantar(); Es.vista('menu');
+  Es.heroeLevantar(); Es.vista(menuApretado() ? 'tienda' : 'menu');
   musica('menu');
   $('#i-nombre').value = P.nombre;
   $('#menu-gemas').innerHTML = `${ICONOS.gema} ${P.gemas}`;
@@ -99,7 +107,7 @@ $('#i-nombre').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.tar
 // ---------- historia ----------
 const VINETAS = [
   { texto: 'En el reino de <b>Divisoria</b>, los números viven en paz mientras sus divisiones son exactas.', dibujo: () => `<div class="cuenta"><i>12</i> : <i>3</i> = <i>4</i> · resto 0</div>${img('r-baba')}${img('r-seta')}${img('r-pajaro')}` },
-  { texto: 'Pero el <b>Rey Resto</b> ha soltado a los <b>Restitos</b>, hechos de lo que sobra en las divisiones.', noche: true, dibujo: () => `${img('r-cuernos', 'chico')}${img('j-rey', 'grande')}${img('r-fantasma', 'chico')}` },
+  { texto: 'Pero el <b>Rey Resto</b> ha soltado a los <b>Restitos</b>, hechos de lo que sobra en las divisiones.', noche: true, dibujo: () => `${img('r-cuernos', 'chico')}${img('j-demonio', 'grande')}${img('r-fantasma', 'chico')}` },
   { texto: 'Tú eres <b>Cero</b>, aprendiz de las cuatro Runas. Devuelve cada número a su <b>resto cero</b>.', dibujo: () => `<div class="cuenta">${DIVISORES.map((d, i) => `<span style="animation-delay:${i * 0.15}s">${runa(d)}</span>`).join('')}</div>${img('cero', 'grande')}` },
 ];
 const img = (m, clase = '') => `<img class="${clase}" src="${Es.miniatura(m, { tam: 220 })}" alt="">`;
@@ -107,8 +115,8 @@ let vineta = 0, despuesHistoria = null;
 async function historia(despues = menu) {
   despuesHistoria = despues;
   await Es.cargarEspecies();
-  const { cargarVarios } = await import('./modelos.js?v=1.2.0');
-  await cargarVarios(['j-rey']);
+  const { cargarVarios } = await import('./modelos.js?v=1.2.1');
+  await cargarVarios(['j-demonio']);
   vineta = 0;
   ver('p-historia');
   pintarVineta();
@@ -306,11 +314,11 @@ new MutationObserver(() => { if (pantalla === 'p-clase') requestAnimationFrame(m
 
 Gr.avisos({
   salir: () => menuDesdeJuego(),
-  fin: (orden) => {
+  fin: (orden) => celebrar(`¡Gana ${orden[0].nombre}!`, '', () => {
     $('#resultado').innerHTML = `<h2 class="h-panel">¡Gana ${esc(orden[0].nombre)}!</h2><div class="tabla-ranking">${orden.map((p, i) => `<div style="border:.18rem solid ${p.color}"><b>${i + 1}.º</b><span>${esc(p.nombre)}<small>${p.aciertos} aciertos</small></span><b>${p.puntos}</b></div>`).join('')}</div>
       <div class="fila-botones"><button type="button" class="btn btn-gris" data-ir="menu">Menú</button><button type="button" class="btn btn-oro" data-res="repetir">Revancha</button></div>`;
     ver('p-resultado');
-  },
+  }),
 });
 
 // ---------- resultados ----------
@@ -325,9 +333,32 @@ J.alFin((r) => {
   if (tabla) posicion = Pr.anotarRanking(tabla, r.puntos, op.modo === 'crono' ? `${op.duracion / 60} min` : op.modo === 'codigo' ? op.nombreModo.slice(5) : op.modo === 'dia' ? op.fecha : `${informe.aciertos} aciertos`);
   Pr.guardar();
   ultimoInforme = informe.texto(r.puntos);
-  if (op.modo === 'aventura' && op.mundo === 6 && op.etapa === 4 && r.victoria) return final(r, primeraRey);
-  mostrarResultado(r, posicion);
+  const rey = op.modo === 'aventura' && op.mundo === 6 && op.etapa === 4 && r.victoria;
+  const puntuacion = () => (rey ? final(r, primeraRey) : mostrarResultado(r, posicion));
+  if (!r.victoria) return puntuacion();
+  const titulo = rey ? '¡Resto cero!' : op.modo === 'aventura' ? (op.jefe ? '¡Jefe vencido!' : '¡Etapa superada!') : op.modo === 'practica' ? '¡Buena práctica!' : '¡Partida terminada!';
+  const sub = op.modo === 'aventura' ? estrellasHtml(r.estrellas) : '';
+  J.salir();
+  Es.heroeLevantar(); Es.vista('final'); Es.fiesta(true);
+  celebrar(titulo, sub, puntuacion);
 });
+const estrellasHtml = (n) => `<div class="res-estrellas">${[1, 2, 3].map((k) => ICONOS.estrella.replace('class="ico"', `class="ico ${k <= n ? 'si' : ''}"`)).join('')}</div>`;
+// La celebración se ve entera; la puntuación sale al tocar (se ignoran los toques del primer instante).
+let despuesCelebra = null, celebraDesde = 0;
+function celebrar(titulo, sub, despues) {
+  despuesCelebra = despues; celebraDesde = performance.now();
+  $('#celebra-titulo').textContent = titulo;
+  $('#celebra-sub').innerHTML = sub;
+  ver('p-celebra');
+}
+function seguirCelebra() {
+  if (!despuesCelebra || performance.now() - celebraDesde < 900) return;
+  const f = despuesCelebra;
+  despuesCelebra = null;
+  sfx.clic();
+  f();
+}
+$('#p-celebra').addEventListener('click', seguirCelebra);
 function barraCriterio([d, [a, t]]) {
   const pct = Math.round((a / t) * 100);
   return `<div class="inf-fila">${runa(Number(d))}<div class="inf-barra"><i style="width:${pct}%;background:${COLOR[d]}"></i></div><b>${pct}%</b></div>`;
@@ -642,6 +673,7 @@ addEventListener('keydown', (e) => {
     if (J.tecla(k)) e.preventDefault();
   } else if (pantalla === 'p-pizarra') { if (k === 'escape') menuDesdeJuego(); else if (Gr.teclaPizarra(k)) e.preventDefault(); }
   else if (pantalla === 'p-clase') { if (k === 'escape') menuDesdeJuego(); else if (k === ' ' || k === 'enter') { e.preventDefault(); const b = $('#p-clase [data-cl="mostrar"]:not(:disabled)') || $('#p-clase [data-cl="siguiente"]'); b && b.click(); } }
+  else if (pantalla === 'p-celebra') { if (k === 'enter' || k === ' ' || k === 'escape') { e.preventDefault(); seguirCelebra(); } }
   else if (k === 'escape' && !['p-carga', 'p-menu', 'p-resultado'].includes(pantalla)) menu();
 });
 

@@ -1,6 +1,6 @@
 // Resto Cero · Escena 3D (three.js r187). Aquí solo se dibuja: las reglas están en juego.js.
-import { THREE, mergeGeometries, cargarVarios, copiaAnimada, copiaEstatica, recolorear, teñir, liberarCopia, listo, alturaDe } from './modelos.js?v=1.2.0';
-import { MUNDOS_3D, modelosMundo, construirMundo, liberarMundo } from './mundos.js?v=1.2.0';
+import { THREE, mergeGeometries, cargarVarios, copiaAnimada, copiaEstatica, recolorear, teñir, liberarCopia, listo, alturaDe } from './modelos.js?v=1.2.1';
+import { MUNDOS_3D, modelosMundo, construirMundo, liberarMundo } from './mundos.js?v=1.2.1';
 import { RoomEnvironment } from './lib/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from './lib/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from './lib/addons/postprocessing/RenderPass.js';
@@ -311,7 +311,8 @@ function accionHeroe(nombre, dur = 0.55) {
   h.estado = nombre; h.tAnim = dur;
 }
 export function heroeHerido() { accionHeroe('golpeado', 0.6); if (E.heroe) emitir(E.heroe.grupo.position.clone().setY(1.5), 18, ['#ff4d4d', '#ffffff'], { vel: 5 }); }
-export function heroeCelebra() { const h = E.heroe; if (!h || h.caido) return; h.reproducir(h.acc.celebrar, { fundido: 0.15 }); h.estado = 'celebrar'; h.tAnim = 2.2; }
+// Cero celebra agitando la varita (su única otra opción, la voltereta, parecía una bola).
+export function heroeCelebra() { const h = E.heroe; if (!h || h.caido) return; h.reproducir(h.acc.lanzar, { fundido: 0.15, vel: 0.9 }); h.estado = 'celebrar'; h.tAnim = 2.2; }
 export function heroeCae() { const h = E.heroe; if (!h) return; h.reproducir(h.acc.caer, { unaVez: true }); h.caido = true; }
 export function heroeLevantar() { const h = E.heroe; if (!h) return; h.caido = false; h.estado = 'quieto'; h.reproducir(h.acc.quieto, { fundido: 0.25 }); }
 
@@ -518,6 +519,34 @@ export function restito(id, especie, desdePos, { ataca = true, alLlegar = null, 
 }
 
 // ---------- Jefes ----------
+// El Rey Resto: un demonio rojo sangre, de ojos encendidos y con corona de oro.
+const MODELO_REY = 'j-demonio';
+const PIEL_REY = { Demon_Main: '#a3121f', Black: '#1b080d', Eye_White: '#ffd21a', Eye_Black: '#b00000' };
+function vestirRey(c) {
+  recolorear(c.modelo, (n) => PIEL_REY[n] || null);
+  let cabeza = null, cuerpo = null;
+  c.modelo.traverse((o) => { if (o.isBone && o.name === 'Head') cabeza = o; if (o.isSkinnedMesh && o.userData.tramos) cuerpo = o; });
+  if (!cabeza || !cuerpo) return;
+  // la corona se asienta en lo alto de la cabeza (sin contar los cuernos)
+  c.raiz.updateMatrixWorld(true);
+  const i = cuerpo.skeleton.bones.indexOf(cabeza), t = cuerpo.userData.tramos.find((x) => x.nombre === 'Demon_Main');
+  const si = cuerpo.geometry.attributes.skinIndex, sw = cuerpo.geometry.attributes.skinWeight, pos = cuerpo.geometry.attributes.position;
+  const caja = new THREE.Box3(), v = new THREE.Vector3();
+  for (let k = t.desde; k < t.desde + t.n; k++) {
+    let w = 0;
+    for (let j = 0; j < 4; j++) if (si.getComponent(k, j) === i) w += sw.getComponent(k, j);
+    if (w < 0.5) continue;
+    v.fromBufferAttribute(pos, k); cuerpo.applyBoneTransform(k, v); v.applyMatrix4(cuerpo.matrixWorld);
+    caja.expandByPoint(v);
+  }
+  if (caja.isEmpty()) return;
+  const ancho = caja.max.x - caja.min.x, corona = SOMBREROS.corona();
+  corona.position.set((caja.min.x + caja.max.x) / 2, caja.max.y + ancho * 0.03, (caja.min.z + caja.max.z) / 2);
+  corona.scale.setScalar((ancho * 0.62) / 0.72);
+  corona.traverse((o) => { if (o.isMesh) o.userData.propia = o.userData.matPropio = true; });
+  c.raiz.add(corona); c.raiz.updateMatrixWorld(true);
+  cabeza.attach(corona);
+}
 export function crearJefe(escudos) {
   quitarJefe();
   const T = E.mundo.tema, J = T.jefe;
@@ -526,7 +555,7 @@ export function crearJefe(escudos) {
   if (!m) return null;
   m.esJefe = true; m.flota = /prados|muelle|volcan/.test(J.m);
   m.alto0 = alto; m.sil0 = m.sil; m.altoObj = alto; m.altoMax = J.alto * 3.2; m.altoMin = J.alto * 0.7; // en pantallas muy bajas, primero que quepa
-  if (J.rey) recolorear(m.modelo, (n) => (n === 'Metal' ? '#4a1f2a' : n === 'Blue' || n === 'DarkBrown' ? '#a51f35' : n === 'Gold' ? '#ffcc33' : n === 'Hair_White' ? '#2a2230' : null));
+  if (J.rey) { vestirRey(m); m.rey = true; }
   colocar(m);
   colocarHeroe();
   if (E.heroe) E.heroe.grupo.rotation.y = Math.atan2(m.grupo.position.x - E.heroe.grupo.position.x, m.grupo.position.z - E.heroe.grupo.position.z);
@@ -544,7 +573,7 @@ export function crearJefe(escudos) {
   rugir();
   return m;
 }
-export function rugir() { const m = E.actores.get('jefe'); if (m) { m.reproducir(m.acc.celebrar || m.acc.atacar, { unaVez: true }); m.tAnim = 1.2; temblor(0.35); } }
+export function rugir() { const m = E.actores.get('jefe'); if (m) { m.reproducir(m.acc.rugir || m.acc.atacar, { unaVez: true }); m.tAnim = 1.2; temblor(0.5); } }
 export function romperEscudo() {
   const j = E.jefe;
   if (!j || !j.vivos) return;
@@ -943,6 +972,7 @@ function actualizar(dt, real) {
     if (h.tAnim > 0) { h.tAnim -= dt; if (h.tAnim <= 0 && !h.caido && !E.fiesta) { h.estado = 'quieto'; h.reproducir(h.acc.quieto, { fundido: 0.2 }); } }
     if (E.camino) { const s = sitioHeroe(), k2 = 1 - Math.exp(-real * 4); h.grupo.position.x += (s.x - h.grupo.position.x) * k2; h.grupo.position.z += (s.z - h.grupo.position.z) * k2; }
     h.grupo.position.y = SUELO_HEROE + (E.fiesta ? Math.abs(Math.sin(t * 5)) * 0.8 : 0);
+    if (E.fiesta) h.grupo.rotation.y = 0.35 + Math.sin(t * 2.5) * 0.5;
     animarAspecto(h, t);
   }
 
@@ -984,6 +1014,10 @@ function actualizar(dt, real) {
   if (E.marca.visible) { E.marca.position.set(obj.grupo.position.x, 0.09, obj.grupo.position.z); E.marca.scale.setScalar(1 + Math.sin(t * 6) * 0.07); E.marca.rotation.z = t; }
   if (E.jefe) {
     const m = E.actores.get('jefe');
+    if (m && m.rey && m.estado === 'vivo' && Math.random() < dt * 22) {
+      const a = Math.random() * Math.PI * 2, d = m.alto * (0.12 + Math.random() * 0.24);
+      emitir(_p2.set(m.grupo.position.x + Math.cos(a) * d, 0.2, m.grupo.position.z + Math.sin(a) * d * 0.6).clone(), 1, ['#ff3b1f', '#ff9d1c', '#ffd21a'], { vel: 0.5, grav: -2.2, vida: 1.1, tam: 0.35, disp: 0.2 });
+    }
     if (m && m.sil0 && m.estado === 'vivo' && Math.abs(m.alto - m.altoObj) > 0.02) tallarJefe(m, m.alto + (m.altoObj - m.alto) * (1 - Math.exp(-real * 4)));
     E.jefe.aros.forEach((o, i) => {
       if (i >= E.jefe.vivos || !m) return;
@@ -1061,6 +1095,7 @@ export function miniatura(nombre, { tam = 160, tinte = null, silueta = false } =
   if (cacheMini.has(clave)) return cacheMini.get(clave);
   const c = nombre === 'cero' ? crearHeroe() : copiaAnimada(nombre, 2);
   if (!c) return '';
+  if (nombre === MODELO_REY) vestirRey(c);
   if (nombre === 'cero') { animarAspecto(c, 0); c.sombra.visible = false; c.raiz = c.grupo; }
   if (tinte) teñir(c.modelo, tinte, 0.8);
   if (silueta) c.modelo.traverse((o) => { if (o.isMesh) o.material = new THREE.MeshBasicMaterial({ color: '#aab2e0' }); });

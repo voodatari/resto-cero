@@ -9,7 +9,7 @@ const MODELOS = new Map(), LISTOS = new Map(), ALTURAS = new Map();
 
 export function cargar(nombre) {
   if (!MODELOS.has(nombre)) {
-    MODELOS.set(nombre, new Promise((ok, mal) => cargador.load(`modelos/${nombre}.glb?v=1.2.0`, ok, undefined, mal))
+    MODELOS.set(nombre, new Promise((ok, mal) => cargador.load(`modelos/${nombre}.glb?v=1.2.1`, ok, undefined, mal))
       .then((g) => { quitarMorph(g.scene); sanearPesos(g.scene); fusionarEsqueletos(g.scene); LISTOS.set(nombre, g); return g; })
       .catch((e) => { console.warn('modelo', nombre, e); MODELOS.delete(nombre); return null; }));
   }
@@ -171,6 +171,7 @@ export function copiaAnimada(nombre, alto) {
     atacar: buscar('Bite_Front', 'Punch', 'Headbutt', 'Attack', 'Slime_Attack', 'Punch_Right'),
     lanzar: buscar('Punch_Right', 'Dagger_Attack', 'Interact', 'Punch', 'Yes'),
     celebrar: buscar('Wave', 'Dance', 'Yes', 'Jump', 'Roll', 'Punch'),
+    rugir: buscar('Weapon', 'Headbutt', 'Punch', 'Attack', 'Punch_Right', 'Jump'), // para imponer: nunca un saludo
   };
   let actual = null;
   const reproducir = (a, { fundido = 0.18, unaVez = false, vel = 1 } = {}) => {

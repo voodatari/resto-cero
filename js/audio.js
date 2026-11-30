@@ -1,7 +1,7 @@
 // Resto Cero · Audio. Buses: Música (→ Atenuación para la voz) y Efectos, con limitador en el máster; la voz lleva su volumen en voz.js.
 // Volúmenes en decibelios (-40 = silencio). Música en bucle sin cortes desde music/; efectos generados en el navegador.
-import { BPM } from './bpm.js?v=1.2.0';
-import { RECETAS, fabricar } from './sonidos.js?v=1.2.0';
+import { BPM } from './bpm.js?v=1.2.1';
+import { RECETAS, fabricar } from './sonidos.js?v=1.2.1';
 
 // MÚSICA: cada momento usa su pista propia (music/prados.mp3…, la baja descargar-musica.bat y la anota en
 // music/propias.json). Mientras no esté, suena la provisional (la de Palabrones, a petición del profe).

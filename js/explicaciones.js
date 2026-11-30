@@ -1,11 +1,11 @@
 // Resto Cero · Reproductor de explicaciones. La demostración se hace con HTML (cifras, lupa, caldero, trozos).
 // La versión de solo texto usa exactamente los mismos textos (guiones.js).
-import { formatear, sumaCifras, TABLA_3 } from './preguntas.js?v=1.2.0';
-import { REGLAS } from './guiones.js?v=1.2.0';
-import { cifrasHtml } from './etiquetas.js?v=1.2.0';
-import { runa, ICONOS, COLOR } from './iconos.js?v=1.2.0';
-import { sfx, atenuar } from './audio.js?v=1.2.0';
-import { sinScroll } from './ajuste.js?v=1.2.0';
+import { formatear, sumaCifras, TABLA_3 } from './preguntas.js?v=1.2.1';
+import { REGLAS } from './guiones.js?v=1.2.1';
+import { cifrasHtml } from './etiquetas.js?v=1.2.1';
+import { runa, ICONOS, COLOR } from './iconos.js?v=1.2.1';
+import { sfx, atenuar } from './audio.js?v=1.2.1';
+import { sinScroll } from './ajuste.js?v=1.2.1';
 
 const $ = (s) => document.querySelector(s);
 let S = null; // sesión abierta

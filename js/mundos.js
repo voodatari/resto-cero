@@ -1,6 +1,6 @@
 // Resto Cero · Los seis mundos: islas flotantes sobre un mar de nubes, cada una con su paleta y su decorado.
 // El decorado es estático: se instancia por modelo y las piezas sueltas se funden por material.
-import { THREE, mergeGeometries, copiaEstatica, listo } from './modelos.js?v=1.2.0';
+import { THREE, mergeGeometries, copiaEstatica, listo } from './modelos.js?v=1.2.1';
 
 export const MUNDOS_3D = {
   prados: {
@@ -74,7 +74,7 @@ export const MUNDOS_3D = {
     cielo: ['#140c3a', '#4a3a9c', '#c9a8ff'], niebla: '#6a5ab0', nieblaD: [36, 125],
     suelo: ['#8c86a8', '#6a6488'], borde: '#4a4466', camino: ['#c7b8e8', '#9384b8'], tipo: 'losas',
     hemi: ['#efe6ff', '#2c2250', 1.1], sol: 2.2, solColor: '#fff0ff', ambiente: { color: '#e7d6ff', n: 80, modo: 'estrellas' }, base: 'isla',
-    monstruos: ['r-fantasma', 'r-glub', 'r-calamar', 'r-bicho'], jefe: { m: 'j-rey', alto: 6.2, color: '#c8323f', rey: true },
+    monstruos: ['r-fantasma', 'r-glub', 'r-calamar', 'r-bicho'], jefe: { m: 'j-demonio', alto: 6.2, color: '#c8323f', rey: true },
     decor: [
       { m: ['cristal'], n: 18, alto: [0.7, 1.6] },
       { m: ['farol'], n: 12, alto: [1.6, 2.2] },

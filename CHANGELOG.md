@@ -1,5 +1,12 @@
 # Cambios de Resto Cero
 
+## v1.2.1 · 2026-11-30 · Menú en móvil, Rey Resto temible y celebración
+
+- **Menú en móvil:** más compacto y abajo, con Cero entero a la vista (también en apaisado).
+- **Rey Resto nuevo:** un demonio rojo con cuernos, tridente, corona y brasas. Ningún jefe vuelve a saludar al rugir.
+- **Fin de partida:** primero se ve la celebración; la puntuación (o el diploma) sale al tocar.
+- Cero celebra saltando y agitando la varita, en vez de dar volteretas.
+
 ## v1.2.0 · 2026-11-30 · Más limpio, más rápido, con jefes gigantes y poder
 
 - **Aventura:** los cuatro criterios mezclados desde la primera etapa; etapas de 5, 5 y 6 preguntas y jefes de 4 escudos. Además de lo que ya subía (trampas, formatos, especiales), ahora crecen las cifras de mundo en mundo y la velocidad de etapa en etapa y de pregunta en pregunta. Los Restitos van un poco más rápidos de serie.

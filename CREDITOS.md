@@ -49,7 +49,7 @@ Pistas propias (las baja `descargar-musica.bat`; autores en `music/creditos-musi
 - j-mercado.glb · «Orc» de Quaternius · CC0 1.0 · https://poly.pizza/m/5vO2YJsPEf
 - j-cruce.glb · «Skeleton» de Quaternius · CC0 1.0 · https://poly.pizza/m/DM4QScSmbS
 - j-volcan.glb · «Dragon Evolved» de Quaternius · CC0 1.0 · https://poly.pizza/m/LlwD0QNUPj
-- j-rey.glb · «King» de Quaternius · CC0 1.0 · https://poly.pizza/m/I1gTjmuK2m
+- j-demonio.glb · «Demon» de Quaternius · CC0 1.0 · https://poly.pizza/m/LnfIziKv4o (el Rey Resto: sin aro, recoloreado y con corona por código)
 - arbol-1.glb · «Tree» de Quaternius · CC0 1.0 · https://poly.pizza/m/QVOop92WmG
 - arbol-2.glb · «Tree» de Quaternius · CC0 1.0 · https://poly.pizza/m/YWjGDJ9F7g
 - arbol-3.glb · «Tree» de Quaternius · CC0 1.0 · https://poly.pizza/m/aVOxaHRPWe

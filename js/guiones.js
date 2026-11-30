@@ -1,6 +1,6 @@
 // Resto Cero · Guiones de las explicaciones. Puro (sin DOM): la versión animada y la de solo texto usan estos mismos textos.
 // Cada paso («beat»): { cap: texto en pantalla (HTML), voz: lo que se dice, anim: qué enseña la escena, n, d, ... }
-import { formatear, paraVoz, cifrasDe, sumaCifras, diagnosticar, diagnosticarMulti, TABLA_3, correctasDe } from './preguntas.js?v=1.2.0';
+import { formatear, paraVoz, cifrasDe, sumaCifras, diagnosticar, diagnosticarMulti, TABLA_3, correctasDe } from './preguntas.js?v=1.2.1';
 
 const PALABRAS = ['cero', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce', 'trece', 'catorce', 'quince',
   'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve', 'veinte', 'veintiuno', 'veintidós', 'veintitrés', 'veinticuatro', 'veinticinco', 'veintiséis',

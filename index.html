@@ -10,9 +10,9 @@
   <meta name="description" content="Videojuego 3D de aula para dominar los criterios de divisibilidad por 2, 3, 5 y 10 (5.º de Primaria).">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%231b2352'/%3E%3Cellipse cx='50' cy='50' rx='21' ry='29' fill='none' stroke='%23ffd23f' stroke-width='13'/%3E%3C/svg%3E">
   <link rel="preload" href="fuentes/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/estilo.css?v=1.1.0">
-  <link rel="stylesheet" href="css/juego.css?v=1.1.0">
-  <script src="js/escala.js?v=1.1.0"></script>
+  <link rel="stylesheet" href="css/estilo.css?v=1.2.0">
+  <link rel="stylesheet" href="css/juego.css?v=1.2.0">
+  <script src="js/escala.js?v=1.2.0"></script>
 </head>
 <body>
   <canvas id="c3d" aria-hidden="true"></canvas>
@@ -48,7 +48,7 @@
   <!-- ===== MENÚ ===== -->
   <section id="p-menu" class="pantalla">
     <div class="panel panel-menu ajustar">
-      <span class="cinta">v.1.1</span>
+      <span class="cinta">v.1.2</span>
       <h1 class="logo pequeno" aria-label="Resto Cero"><span class="l1">Resto</span><span class="l2">Cer<i class="logo-o"></i></span></h1>
       <label class="campo-nombre"><span>Tu nombre</span><input id="i-nombre" maxlength="16" autocomplete="off" placeholder="Anónimo"></label>
       <button type="button" class="btn btn-oro btn-grande" data-ir="aventura">Aventura</button>
@@ -77,7 +77,6 @@
       <button type="button" class="opcion-modo" data-ir="pizarra"><b>Pizarra: 2 a 4 jugadores</b><span id="mas-pizarra">A la vez, en la pantalla grande</span></button>
       <button type="button" class="opcion-modo" data-ir="clase"><b>Clase con la mano</b><span>Toda la clase responde con los dedos</span></button>
       <button type="button" class="opcion-modo" data-ir="codigo"><b>Código del profe</b><span>El mismo reto para todos</span></button>
-      <button type="button" class="opcion-modo" data-ir="ritmo"><b>Ritmo de restos</b><span id="mas-ritmo">Lanza al compás de la música</span></button>
       <button type="button" class="opcion-modo" data-ir="experto"><b>¿Cuánto sobra?</b><span id="mas-experto">Modo experto: adivina el resto</span></button>
       <button type="button" class="btn btn-gris" data-ir="menu">Volver</button>
     </div>
@@ -118,8 +117,11 @@
       <div class="hud-derecha"><b id="hud-puntos">0</b><span id="hud-reloj"></span></div>
     </div>
     <div id="aviso-hueco"><div id="aviso" role="status"></div></div>
-    <div id="pulso" aria-hidden="true"><i></i></div>
     <button type="button" id="b-terminar" class="btn-mini">Terminar</button>
+    <button type="button" id="b-poder" aria-label="Poder">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 1.500 4 13.5h6.500L9 22.500 20 9.500h-7z"/></svg>
+      <b></b><span class="pips" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+    </button>
     <div id="barra"></div>
   </section>
 
@@ -174,8 +176,8 @@
   <div id="voz-carga" role="status"><span id="voz-carga-texto">Cargando la voz…</span><div class="barra-carga"><i id="voz-carga-barra"></i></div></div>
   <div id="medidor"></div>
 
-  <script src="js/voz.js?v=1.1.0"></script>
-  <script type="importmap">{ "imports": { "three": "./js/lib/three.module.js?v=1.1.0" } }</script>
-  <script type="module" src="js/main.js?v=1.1.0"></script>
+  <script src="js/voz.js?v=1.2.0"></script>
+  <script type="importmap">{ "imports": { "three": "./js/lib/three.module.js?v=1.2.0" } }</script>
+  <script type="module" src="js/main.js?v=1.2.0"></script>
 </body>
 </html>

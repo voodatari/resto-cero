@@ -1,12 +1,12 @@
 // Resto Cero · Modos de grupo: «Pizarra» (2-4 jugadores a la vez) y «Clase con la mano» (sin dispositivos).
-import * as Es from './escena.js?v=1.1.0';
-import * as Et from './etiquetas.js?v=1.1.0';
-import * as Ex from './explicaciones.js?v=1.1.0';
-import { sfx } from './audio.js?v=1.1.0';
-import { Generador, configLibre, correctasDe, formatear, DIVISORES, azar } from './preguntas.js?v=1.1.0';
-import { guionCriterio, resumen, NOMBRE_RUNA } from './guiones.js?v=1.1.0';
-import { runa, COLOR, ICONOS } from './iconos.js?v=1.1.0';
-import { THREE, liberarCopia } from './modelos.js?v=1.1.0';
+import * as Es from './escena.js?v=1.2.0';
+import * as Et from './etiquetas.js?v=1.2.0';
+import * as Ex from './explicaciones.js?v=1.2.0';
+import { sfx } from './audio.js?v=1.2.0';
+import { Generador, configLibre, correctasDe, formatear, DIVISORES, azar } from './preguntas.js?v=1.2.0';
+import { guionCriterio, resumen } from './guiones.js?v=1.2.0';
+import { runa, COLOR, ICONOS } from './iconos.js?v=1.2.0';
+import { THREE, liberarCopia } from './modelos.js?v=1.2.0';
 
 const $ = (s) => document.querySelector(s);
 const COLORES = ['#e5484d', '#2f7de1', '#1e9e55', '#e5a50a'];
@@ -151,8 +151,6 @@ function cerrarRonda() {
     }
     p.puntos = Math.max(0, p.puntos + delta);
     $(`#pz-pts-${i}`).textContent = p.puntos;
-    const pos = Es.centro(id);
-    Et.flotante(pos, q.n % d ? `sobra ${q.n % d}` : 'resto 0', q.n % d ? '' : 'oro');
     Es.partir(id, COLOR[d]);
   });
   if (M.j.some((p) => p.resp && p.resp.bien)) sfx.acierto(q.correctas.length ? q.correctas : [d]); else sfx.fallo();
@@ -273,11 +271,11 @@ function pintarClase() {
       const beats = guionCriterio(C.q.n, d);
       if (opcion === 10) beats.push({ anim: 'runas', n: C.q.n, d: 10, runas: correctasDe(C.q.n, C.divisores), cap: 'Y todo número divisible por 10 también lo es por 2 y por 5.', voz: 'Y todo número divisible por diez también lo es por dos y por cinco.' });
       if (!opcion) for (const k of C.divisores.filter((x) => x !== d)) beats.push({ anim: k === 3 ? 'caldero' : 'lupa', n: C.q.n, d: k, cap: `Con el ${k} tampoco: ${resumen(C.q.n, k)}.`, voz: `Con el ${k} tampoco.` });
-      await Ex.explicar({ titulo: opcion ? `${NOMBRE_RUNA[d]}: ${formatear(C.q.n)}` : `${formatear(C.q.n)}: ninguna`, d, beats }, { animada: true, voz: true, boton: 'Cerrar' });
+      await Ex.explicar({ titulo: opcion ? `Criterio del ${d}: ${formatear(C.q.n)}` : `${formatear(C.q.n)}: ninguna`, d, beats }, { animada: true, voz: true, boton: 'Cerrar' });
     }
   };
 }
-export function terminarClase() { C = null; $('#p-clase').onclick = null; Es.ocultarGuardian(); }
+export function terminarClase() { C = null; $('#p-clase').onclick = null; }
 export const enClase = () => !!C;
 export const enPizarra = () => !!M;
 export { DIVISORES };

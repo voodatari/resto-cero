@@ -1,24 +1,27 @@
 // Resto Cero · Progreso del alumno en localStorage, versionado y con migración. Sin servidor ni cuentas.
-import { TRAMPAS } from './preguntas.js?v=1.1.0';
+import { TRAMPAS } from './preguntas.js?v=1.2.0';
 
 const CLAVE = 'restocero.guardado', VERSION = 1;
 
 const base = () => ({
   version: VERSION,
+  volumenes11: true,
+  explica12: true,
   nombre: '',
   historiaVista: false,
   estrellas: {},   // "mundo-etapa" → 1..3 (etapa 4 = jefe)
   criba: {},       // divisor → etapas conquistadas (0..3)
   guardianVisto: {},
   gemas: 0,
+  poder: { n: 0, carga: 0 }, // poderes acumulados en la Aventura y aciertos seguidos hacia el siguiente
   tienda: { comprado: ['sin', 'blanco', 'chispas'], gorro: 'sin', color: 'blanco', estela: 'chispas' },
   restidex: {},    // "d-r" → { n, brillante, ej: [números] }
   logros: {},
   contadores: { seguidos: { 2: 0, 3: 0, 5: 0, 10: 0 }, sumasPerfectas: 0 },
   stats: { porDivisor: {}, porTrampa: {}, partidas: 0 },
   memoria: {},
-  ranking: { crono: [], subita: [], dia: [], reto: [], ritmo: [], experto: [] },
-  opciones: { musica: -14, efectos: -2, voz: 0, explicar: 'siempre', vozExplica: true, calidad: 'auto', retro: false, camJefe: true, velocidad: 1 },
+  ranking: { crono: [], subita: [], dia: [], reto: [], experto: [] },
+  opciones: { musica: -14, efectos: -2, voz: 0, explicar: 'practica', vozExplica: true, calidad: 'auto', retro: false, camJefe: true, velocidad: 1 },
 });
 
 // De cada versión a la siguiente (aún no hay antiguas).
@@ -29,6 +32,11 @@ function ajustarVolumenes(d) {
   if (o && !d.volumenes11) { if (o.efectos === -6) o.efectos = -2; if (o.musica === -12) o.musica = -14; d.volumenes11 = true; }
 }
 
+// v1.2: las explicaciones dejan de salir en todas las partidas (se pueden volver a activar en Opciones).
+function ajustarExplicaciones(d) {
+  if (d.opciones && !d.explica12) { if (d.opciones.explicar === 'siempre') d.opciones.explicar = 'practica'; d.explica12 = true; }
+}
+
 function leer() {
   try {
     const crudo = localStorage.getItem(CLAVE) || localStorage.getItem(CLAVE + '.copia');
@@ -37,6 +45,8 @@ function leer() {
     let v = d.version || 1;
     if (v > VERSION) return base();
     while (v < VERSION) { d = MIGRACIONES[v](d); v++; }
+    ajustarVolumenes(d);
+    ajustarExplicaciones(d);
     // Completa los campos que falten (versiones menores).
     const b = base();
     for (const k of Object.keys(b)) {
@@ -44,7 +54,6 @@ function leer() {
       else if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k])) d[k] = { ...b[k], ...d[k] };
     }
     d.version = VERSION;
-    ajustarVolumenes(d);
     return d;
   } catch (e) {
     console.warn('No se pudo leer el guardado', e);

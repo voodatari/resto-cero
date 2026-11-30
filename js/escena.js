@@ -1,6 +1,6 @@
 // Resto Cero · Escena 3D (three.js r187). Aquí solo se dibuja: las reglas están en juego.js.
-import { THREE, mergeGeometries, cargarVarios, copiaAnimada, copiaEstatica, recolorear, teñir, liberarCopia, listo, alturaDe } from './modelos.js?v=1.1.0';
-import { MUNDOS_3D, modelosMundo, construirMundo, liberarMundo } from './mundos.js?v=1.1.0';
+import { THREE, mergeGeometries, cargarVarios, copiaAnimada, copiaEstatica, recolorear, teñir, liberarCopia, listo, alturaDe } from './modelos.js?v=1.2.0';
+import { MUNDOS_3D, modelosMundo, construirMundo, liberarMundo } from './mundos.js?v=1.2.0';
 import { RoomEnvironment } from './lib/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from './lib/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from './lib/addons/postprocessing/RenderPass.js';
@@ -14,13 +14,13 @@ export const MODELO_ESPECIE = {
   '2-1': 'r-baba', '3-1': 'r-seta', '3-2': 'r-rana', '5-1': 'r-cangrejo', '5-2': 'r-abeja', '5-3': 'r-pez', '5-4': 'r-pajaro',
   '10-1': 'r-orejon', '10-2': 'r-cuernos', '10-3': 'r-fantasma', '10-4': 'r-cacto', '10-5': 'r-pincho', '10-6': 'r-glub', '10-7': 'r-dino', '10-8': 'r-calamar', '10-9': 'r-bicho',
 };
-const BASICOS = ['cero', 'pareja', 'calderona', 'mano', 'diezmo', 'caldero'];
+const BASICOS = ['cero'];
 
 export const E = {
   renderer: null, escena: null, camara: null, reloj: 0, pausaGolpeHasta: 0, trauma: 0, vista: 'menu', calidad: 'alta',
   alActualizar: null, alDibujar: null, mundo: null, clave: null, camino: null, vertical: false, margen: { arriba: 0, abajo: 0 },
   actores: new Map(), heroe: null, objetivo: null, otraEscena: null, compositor: null, pausado: false, zoomCerca: 0,
-  efectos: [], guardian: null, estela: 'chispas', jefe: null, fiesta: false, fps: 0,
+  efectos: [], estela: 'chispas', jefe: null, fiesta: false, fps: 0,
 };
 
 // ---------- partículas (un único sistema con reserva) ----------
@@ -177,37 +177,88 @@ function ropaDe(hex) {
   const c = new THREE.Color(hex);
   return { ...ROPA_BASE, Shirt: hex, Pants: '#' + c.clone().multiplyScalar(0.42).getHexString(), Boots: '#' + c.clone().multiplyScalar(0.6).getHexString() };
 }
-const INCLINA_PELO = 0.1, ALTURA_PELO = -0.02; // hasta dónde se recorta el pelo para que no atraviese el sombrero
+// Lo que de la cabeza y del pelo queda por encima de la base de un sombrero que la cubre se aplasta hasta esa altura
+// (dentro del grosor del ala). El sombrero va rígido sobre el hueso de la cabeza, así que basta con hacerlo una vez y
+// no asoma en ninguna animación.
+function meterBajoSombrero(c, cabeza, gorro, corte, radio) {
+  c.raiz.updateMatrixWorld(true);
+  const alGorro = gorro.matrixWorld.clone().invert(), v = new THREE.Vector3();
+  const delGorro = new Set();
+  gorro.traverse((o) => delGorro.add(o)); // el sombrero cuelga de la cabeza: no hay que aplastarlo a él
+  c.modelo.traverse((o) => {
+    if (!o.isMesh || delGorro.has(o)) return;
+    let m = null, vale = () => true;
+    if (o.isSkinnedMesh) {
+      const i = o.skeleton.bones.indexOf(cabeza);
+      if (i < 0) return;
+      const si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight;
+      vale = (k) => { let w = 0; for (let j = 0; j < 4; j++) if (si.getComponent(k, j) === i) w += sw.getComponent(k, j); return w > 0.5; };
+      m = o.matrixWorld.clone().multiply(o.bindMatrixInverse).multiply(cabeza.matrixWorld).multiply(o.skeleton.boneInverses[i]).multiply(o.bindMatrix);
+    } else {
+      let p = o.parent;
+      while (p && p !== cabeza) p = p.parent;
+      if (!p) return;
+      m = o.matrixWorld.clone();
+    }
+    const ida = alGorro.clone().multiply(m), vuelta = ida.clone().invert();
+    const a = o.geometry.attributes.position, nuevas = new Float32Array(a.count * 3);
+    let cambia = false;
+    for (let k = 0; k < a.count; k++) {
+      v.fromBufferAttribute(a, k);
+      nuevas.set([v.x, v.y, v.z], k * 3);
+      if (!vale(k)) continue;
+      v.applyMatrix4(ida);
+      if (v.y <= corte || Math.hypot(v.x, v.z) > radio) continue;
+      v.y = corte;
+      v.applyMatrix4(vuelta);
+      nuevas.set([v.x, v.y, v.z], k * 3);
+      cambia = true;
+    }
+    if (!cambia) return;
+    const geo = o.geometry.clone();
+    geo.setAttribute('position', new THREE.BufferAttribute(nuevas, 3));
+    if (o.userData.propia) o.geometry.dispose();
+    o.geometry = geo; o.userData.propia = true;
+  });
+}
+// Cómo se asienta cada sombrero: altura y tamaño sobre la cabeza, y base (corte) y radio, en medidas del propio
+// sombrero, por debajo de los cuales se esconde el pelo.
+const ASIENTO = {
+  mago: { y: 0.66, escala: 1.3, corte: 0.012, radio: 0.8 },
+  corona: { y: 0.92, escala: 1.5, corte: -0.04, radio: 1 },
+  chistera: { y: 0.92, escala: 1.35, corte: 0, radio: 0.8 },
+  vikingo: { y: 0.98, escala: 1.4, corte: -0.1, radio: 1 },
+  flores: { y: 0.9, escala: 1.55, corte: 0, radio: 1 },
+  gorra: { y: 1.0, escala: 1.4, corte: -0.12, radio: 1 },
+};
 export function crearHeroe(aspecto = { color: ROPA_BASE.Shirt, gorro: 'sin' }) {
   const c = copiaAnimada('cero', 2.5);
   if (!c) return null;
   const ropa = ropaDe(aspecto.color);
   recolorear(c.modelo, (n) => ropa[n] || null);
-  let cabeza = null, mano = null, pelo = null;
+  let cabeza = null, mano = null;
   c.modelo.traverse((o) => {
     if (o.name === 'Head') cabeza = o;
     if (o.name === 'FistR') mano = o;
-    if (o.isMesh && o.material.name === 'Hair') { o.material = o.material.clone(); o.userData.matPropio = true; pelo = o.material; }
   });
   const grupo = new THREE.Group();
   grupo.add(c.raiz);
   const sombra = new THREE.Mesh(new THREE.CircleGeometry(0.75, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.22, depthWrite: false }));
-  sombra.position.y = 0.12; grupo.add(sombra);
-  const aura = new THREE.Mesh(new THREE.RingGeometry(0.78, 1.02, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#a78bfa', transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
-  aura.position.y = 0.14; grupo.add(aura);
+  sombra.position.y = 0.025; grupo.add(sombra);
   c.raiz.updateMatrixWorld(true);
-  const esc = new THREE.Vector3(), sitio = new THREE.Group(), planos = [new THREE.Plane(), new THREE.Plane()];
+  const esc = new THREE.Vector3(), sitio = new THREE.Group();
   const gorro = aspecto.gorro && aspecto.gorro !== 'sin' && SOMBREROS[aspecto.gorro] ? aspecto.gorro : 'mago';
   if (cabeza) {
     cabeza.scale.setScalar(1.6); // estilo «chibi»
     cabeza.add(sitio);
     cabeza.updateMatrixWorld(true);
     cabeza.getWorldScale(esc);
-    const e = esc.x, mago = gorro === 'mago';
-    sitio.add(SOMBREROS[gorro]());
-    sitio.position.set(0, (mago ? 0.6 : 0.9) / e, 0.02 / e);
-    sitio.scale.setScalar((mago ? 1.3 : 1) / e);
-    if (pelo && mago) { pelo.clippingPlanes = planos; pelo.clipIntersection = true; }
+    const e = esc.x, t = ASIENTO[gorro];
+    const pieza = SOMBREROS[gorro]();
+    sitio.add(pieza);
+    sitio.position.set(0, t.y / e, 0.02 / e);
+    sitio.scale.setScalar(t.escala / e);
+    meterBajoSombrero(c, cabeza, pieza, t.corte, t.radio);
   }
   const orbe = new THREE.Mesh(new THREE.IcosahedronGeometry(0.12, 1), new THREE.MeshBasicMaterial({ color: '#ffe066' }));
   if (mano) {
@@ -224,20 +275,10 @@ export function crearHeroe(aspecto = { color: ROPA_BASE.Shirt, gorro: 'sin' }) {
     mano.add(vara);
   }
   c.reproducir(c.acc.quieto);
-  return { ...c, grupo, sombra, aura, orbe, sitio, pelo, planos, estado: 'quieto', tAnim: 0, caido: false };
+  return { ...c, grupo, sombra, orbe, sitio, estado: 'quieto', tAnim: 0, caido: false };
 }
-// El pelo que sobresale por encima del ala, por detrás, se recorta (se actualiza cada fotograma).
-const _qa = new THREE.Quaternion(), _arriba = new THREE.Vector3(), _delante = new THREE.Vector3(), _o = new THREE.Vector3();
 export function animarAspecto(h, t) {
-  h.aura.rotation.y = t * 0.8; h.aura.material.opacity = 0.35 + Math.sin(t * 3) * 0.15;
   h.orbe.rotation.y = t * 2;
-  if (!h.pelo || !h.pelo.clippingPlanes) return;
-  h.sitio.updateWorldMatrix(true, false);
-  h.sitio.getWorldQuaternion(_qa);
-  _arriba.set(0, 1, 0).applyQuaternion(_qa); _delante.set(0, 0, 1).applyQuaternion(_qa);
-  h.sitio.getWorldPosition(_o);
-  h.planos[0].setFromNormalAndCoplanarPoint(_arriba.clone().negate(), _o.clone().addScaledVector(_arriba, ALTURA_PELO));
-  h.planos[1].setFromNormalAndCoplanarPoint(_delante, _o.addScaledVector(_delante, INCLINA_PELO));
 }
 export function aspectoHeroe(a) {
   const antes = E.heroe;
@@ -247,11 +288,21 @@ export function aspectoHeroe(a) {
   E.heroe = h; E.escena.add(h.grupo);
   colocarHeroe();
 }
+const SUELO_HEROE = 0.03; // sobre el camino
+const SITIO_JEFE = { vertical: new THREE.Vector3(0.45, 0, -4.6), horizontal: new THREE.Vector3(1.4, 0, -4.2) };
+const sitioJefe = () => (E.vertical ? SITIO_JEFE.vertical : SITIO_JEFE.horizontal);
+// Dónde está Cero: al final del camino; con el jefe, en el móvil se echa a la izquierda.
+const _sitioHeroe = new THREE.Vector3();
+function sitioHeroe() {
+  _sitioHeroe.copy(E.camino.hasta);
+  if (E.vertical && E.actores.has('jefe')) _sitioHeroe.x -= 1.75;
+  return _sitioHeroe;
+}
 function colocarHeroe() {
   const h = E.heroe;
   if (!h || !E.camino) return;
-  h.grupo.position.copy(E.camino.hasta);
-  h.grupo.position.y = 0.1;
+  h.grupo.position.copy(sitioHeroe());
+  h.grupo.position.y = SUELO_HEROE;
 }
 function accionHeroe(nombre, dur = 0.55) {
   const h = E.heroe;
@@ -323,6 +374,8 @@ export function rectActor(id) {
   return delante ? { l, t, r, b } : null;
 }
 let semillaVar = 0;
+// Modelos que no vienen mirando al frente (+Z): se giran para que avancen de cara.
+const GIRO = { 'r-baba': -Math.PI / 2 };
 export function nuevoMonstruo(id, opciones = {}) {
   const T = E.mundo.tema;
   const modelo = opciones.modelo || T.monstruos[(semillaVar++) % T.monstruos.length];
@@ -330,6 +383,7 @@ export function nuevoMonstruo(id, opciones = {}) {
   const c = copiaAnimada(modelo, alto);
   if (!c) return null;
   if (opciones.tinte) teñir(c.modelo, opciones.tinte, opciones.cuanto ?? 0.5);
+  c.raiz.rotation.y = GIRO[modelo] || 0;
   const sil = silueta(c, modelo, alto);
   const grupo = new THREE.Group();
   grupo.add(c.raiz);
@@ -345,12 +399,16 @@ export function nuevoMonstruo(id, opciones = {}) {
   return m;
 }
 function colocar(m) {
+  if (m.id === 'jefe') m.fijo = sitioJefe(); // cambia al girar la pantalla
   if (m.fijo) m.grupo.position.copy(m.fijo);
   else puntoCamino(m.p, m.carril, m.grupo.position);
   m.grupo.position.y = (m.fijo ? m.fijo.y : 0) + (m.flota ? 0.5 + Math.sin(E.reloj * 3 + m.alto) * 0.12 : 0);
   m.sombra.position.y = 0.06 - m.grupo.position.y;
-  const h = E.camino.hasta;
-  m.grupo.rotation.y = Math.atan2(h.x - m.grupo.position.x, h.z - m.grupo.position.z + 3.5);
+  const { desde, hasta: h } = E.camino;
+  // Por el camino se mira en la dirección de la marcha (hacia Cero); el jefe mira a Cero y los de «El intruso», al frente.
+  if (m.id === 'jefe') m.grupo.rotation.y = Math.atan2(h.x - m.grupo.position.x, h.z - m.grupo.position.z + 6);
+  else if (m.fijo) m.grupo.rotation.y = Math.atan2(h.x - m.grupo.position.x, h.z - m.grupo.position.z + 3.5);
+  else m.grupo.rotation.y = Math.atan2(h.x - desde.x, h.z - desde.z);
 }
 export function moverMonstruo(id, p) { const m = E.actores.get(id); if (m) { m.p = p; } }
 export function andar(id, si) { const m = E.actores.get(id); if (!m || m.estado !== 'vivo' || m.andando === si) return; m.andando = si; m.reproducir(si ? m.acc.andar : m.acc.quieto); }
@@ -362,7 +420,7 @@ export function quitarMonstruo(id) {
   liberarCopia(m); m.grupo.removeFromParent(); m.sombra.geometry?.dispose(); m.sombra.material?.dispose();
   if (E.objetivo === id) E.objetivo = null;
 }
-export function quitarTodos() { centrar(false); for (const id of [...E.actores.keys()]) quitarMonstruo(id); quitarJefe(); ocultarGuardian(); E.efectos.forEach((e) => e.fin && e.fin()); E.efectos.length = 0; }
+export function quitarTodos() { centrar(false); for (const id of [...E.actores.keys()]) quitarMonstruo(id); quitarJefe(); E.efectos.forEach((e) => e.fin && e.fin()); E.efectos.length = 0; }
 export function fijarObjetivo(id) { E.objetivo = id; }
 
 // El número se parte: el monstruo se estira, estalla en chispas y desaparece.
@@ -424,6 +482,7 @@ export function restito(id, especie, desdePos, { ataca = true, alLlegar = null, 
   const c = copiaAnimada(modelo, 1.15);
   if (!c) { alLlegar && alLlegar(); return null; }
   if (brillante) teñir(c.modelo, '#ffd23f', 0.8);
+  c.raiz.rotation.y = GIRO[modelo] || 0;
   const sil = silueta(c, modelo, 1.15);
   const grupo = new THREE.Group(); grupo.add(c.raiz);
   const m = { id, ...c, sil, grupo, sombra: new THREE.Object3D(), alto: 1.15, estado: 'resto', t: 0, p: 0, tAnim: 0 };
@@ -458,72 +517,22 @@ export function restito(id, especie, desdePos, { ataca = true, alLlegar = null, 
   return m;
 }
 
-// ---------- Guardianes: aparecen como presentadores delante de la cámara ----------
-const GUARDIANES = {
-  2: { nombre: 'Pareja', piezas: [{ m: 'pareja', alto: 1.7, x: -0.45, tinte: '#2f7de1' }, { m: 'pareja', alto: 1.7, x: 0.45, tinte: '#2f7de1', espejo: true }] },
-  3: { nombre: 'Calderona', piezas: [{ m: 'calderona', alto: 1.7, x: -0.35, tinte: '#1e9e55' }, { m: 'caldero', alto: 0.85, x: 0.7, estatico: true }] },
-  5: { nombre: 'Mano', piezas: [{ m: 'mano', alto: 2.0, x: 0, tinte: '#f08a24' }] },
-  10: { nombre: 'Diezmo', piezas: [{ m: 'diezmo', alto: 1.7, x: 0, tinte: '#8b46d6', y: 0.25 }] },
-};
-export function mostrarGuardian(d, ancla = null) {
-  ocultarGuardian();
-  const G = GUARDIANES[d];
-  if (!G) return;
-  const grupo = new THREE.Group(), copias = [];
-  for (const z of G.piezas) {
-    let o;
-    if (z.estatico) o = copiaEstatica(z.m, z.alto, false);
-    else {
-      const c = copiaAnimada(z.m, z.alto);
-      if (!c) continue;
-      teñir(c.modelo, z.tinte, 0.7);
-      c.reproducir(c.acc.celebrar || c.acc.quieto);
-      setTimeout(() => { if (copias.includes(c)) c.reproducir(c.acc.quieto, { fundido: 0.3 }); }, 1500);
-      copias.push(c); o = c.raiz;
-      if (z.espejo) o.rotation.y = -0.35; else if (G.piezas.length > 1) o.rotation.y = 0.35;
-    }
-    if (!o) continue;
-    o.position.x += z.x; o.position.y += z.y || 0;
-    o.traverse((q) => { if (q.isMesh) q.castShadow = false; });
-    grupo.add(o);
-  }
-  const aro = new THREE.Mesh(geoCache(d, 0.4), matRuna(d)); aro.position.set(0, 2.35, 0); grupo.add(aro);
-  E.camara.add(grupo);
-  E.guardian = { grupo, copias, aro, t: 0, d, ancla: ancla || (E.vertical ? { x: -0.55, y: -0.56 } : { x: -0.76, y: -0.7 }) };
-  colocarGuardian(0);
-}
-function colocarGuardian(t) {
-  const g = E.guardian;
-  if (!g) return;
-  const dist = 3.2; // cerca: el suelo de la isla no lo tapa
-  const v = new THREE.Vector3(g.ancla.x, g.ancla.y, 0.5).unproject(E.camara);
-  E.camara.worldToLocal(v);
-  v.multiplyScalar(dist / -v.z);
-  const alto = 2 * dist * Math.tan((E.camara.fov * Math.PI) / 360);
-  const s = (alto * (E.vertical ? 0.16 : 0.34)) / 2.4;
-  const entra = Math.min(1, t * 3);
-  g.grupo.position.set(v.x - (1 - entra) * 0.7, v.y + Math.sin(t * 2) * 0.015, v.z);
-  g.grupo.scale.setScalar(s);
-  g.aro.rotation.y = t * 1.6;
-}
-export function ocultarGuardian() {
-  const g = E.guardian;
-  if (!g) return;
-  E.guardian = null;
-  g.grupo.removeFromParent();
-  for (const c of g.copias) liberarCopia(c);
-  g.copias.length = 0;
-}
-
 // ---------- Jefes ----------
 export function crearJefe(escudos) {
   quitarJefe();
   const T = E.mundo.tema, J = T.jefe;
-  const alto = J.alto * (E.vertical ? 1.3 : 1.18);
-  const m = nuevoMonstruo('jefe', { modelo: J.m, alto, p: E.vertical ? 0.46 : 0.42, andando: false });
+  const alto = J.alto * 1.6;
+  const m = nuevoMonstruo('jefe', { modelo: J.m, alto, andando: false, fijo: sitioJefe() });
   if (!m) return null;
   m.esJefe = true; m.flota = /prados|muelle|volcan/.test(J.m);
+  m.alto0 = alto; m.sil0 = m.sil; m.altoObj = alto; m.altoMax = J.alto * 3.2; m.altoMin = J.alto * 0.7; // en pantallas muy bajas, primero que quepa
   if (J.rey) recolorear(m.modelo, (n) => (n === 'Metal' ? '#4a1f2a' : n === 'Blue' || n === 'DarkBrown' ? '#a51f35' : n === 'Gold' ? '#ffcc33' : n === 'Hair_White' ? '#2a2230' : null));
+  colocar(m);
+  colocarHeroe();
+  if (E.heroe) E.heroe.grupo.rotation.y = Math.atan2(m.grupo.position.x - E.heroe.grupo.position.x, m.grupo.position.z - E.heroe.grupo.position.z);
+  iVista = 0;
+  ajustarProyeccion();
+  tallarJefe(m, m.altoObj);
   const aros = [];
   const divs = [2, 3, 5, 10];
   for (let i = 0; i < escudos; i++) {
@@ -554,6 +563,14 @@ export function ataqueJefe(alLlegar) {
   let t = 0;
   const fin = () => { bola.removeFromParent(); bola.geometry.dispose(); bola.material.dispose(); };
   E.efectos.push({ paso: (dt) => { t += dt / 0.6; bola.position.lerpVectors(desde, E.heroe.grupo.position.clone().setY(1.3), Math.min(1, t)); bola.rotation.y += dt * 9; emitir(bola.position, 2, [m.color, '#ffffff'], { vel: 1, grav: 0, vida: 0.35 }); if (t >= 1) { fin(); alLlegar && alLlegar(); return false; } return true; }, fin });
+}
+// El jefe crece o encoge sin perder su sitio; su silueta (para los carteles) va con él.
+function tallarJefe(m, alto) {
+  const k = alto / m.alto0;
+  m.alto = alto;
+  m.raiz.scale.setScalar(k);
+  m.sombra.scale.setScalar(k);
+  m.sil = { medio: m.sil0.medio * k, bajo: m.sil0.bajo * k, alto: m.sil0.alto * k };
 }
 export function quitarJefe() {
   if (E.jefe) { for (const o of E.jefe.aros) o.removeFromParent(); E.jefe = null; }
@@ -588,66 +605,131 @@ export function posHeroe(alto = 1.5) { return aPantalla(_p2.copy(E.heroe.grupo.p
 function posVista(v) {
   const h = E.camino.hasta, vert = E.vertical;
   if (v === 'menu') return vert ? { p: [h.x + 0.4, 3.4, h.z + 8.2], m: [h.x, 1.9, h.z - 1.5] } : { p: [h.x + 5.6, 3.1, h.z + 7.6], m: [h.x + 2.6, 1.8, h.z - 1.4] };
-  if (v === 'jefe') return vert ? { p: [0, 10.2, 13.5], m: [0, 3, -6] } : { p: [0.4, 8.2, 11.6], m: [0.2, 3.5, -5.5] };
+  if (v === 'jefe') return vert ? VISTA_JEFE_VERTICAL : VISTAS_JEFE[0];
+  if (v === 'tienda') return { p: [h.x, 2.9, h.z + 9], m: [h.x, 1.75, h.z] };
   if (v === 'final') return vert ? { p: [h.x, 3.8, h.z + 10], m: [h.x, 3.6, h.z - 3] } : { p: [h.x + 6, 3.6, h.z + 9], m: [h.x + 3, 3.4, h.z - 4] };
   if (v === 'clase') return vert ? { p: [0, 7, 9], m: [0, 2.8, -6] } : { p: [0, 6, 9], m: [0, 2.6, -6] };
   return vert ? { p: [0, 10.4, 11.6], m: [0, 0.2, -6.2] } : { p: [0.1, 7.0, 9.4], m: [0, 0.7, -4.6] };
 }
+// Amortiguador crítico: el valor arranca y frena con suavidad, sin saltos ni rebotes (llega en cerca de un segundo).
+const SUAVE = 0.36;
+function amortiguar(o, k, vel, i, objetivo, dt) {
+  const w = 2 / SUAVE, x = w * dt, e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+  const c = o[k] - objetivo, t = (vel[i] + w * c) * dt;
+  vel[i] = (vel[i] - w * t) * e;
+  o[k] = objetivo + (c + t) * e;
+}
+const VEL = new Float64Array(9);
+function moverCamara(dt) {
+  ['x', 'y', 'z'].forEach((k, i) => { amortiguar(E.camPos, k, VEL, i, E.camPosObj[k], dt); amortiguar(E.camMira, k, VEL, 3 + i, E.camMiraObj[k], dt); });
+  const p = E.proy, o = E.proyObj;
+  if (!p) return;
+  const antes = p.fov + p.dx + p.dy;
+  amortiguar(p, 'fov', VEL, 6, o.fov, dt); amortiguar(p, 'dx', VEL, 7, o.dx, dt); amortiguar(p, 'dy', VEL, 8, o.dy, dt);
+  if (Math.abs(p.fov + p.dx + p.dy - antes) > 0.005) aplicarProyeccion();
+}
+function aplicarProyeccion() {
+  const w = innerWidth, h = innerHeight, cam = E.camara, p = E.proy;
+  cam.fov = p.fov;
+  if (Math.abs(p.dx) > 0.25 || Math.abs(p.dy) > 0.25) cam.setViewOffset(w, h, p.dx, p.dy, w, h); else cam.clearViewOffset();
+  cam.updateProjectionMatrix();
+}
+// Sin transición solo al cambiar de mundo o al girar la pantalla (la escena entera es otra).
 export function vista(v, inmediato = false) {
   E.vista = v;
   if (!E.camino) return;
   const x = posVista(v);
   E.camPosObj.set(...x.p); E.camMiraObj.set(...x.m);
-  if (inmediato) { E.camPos.copy(E.camPosObj); E.camMira.copy(E.camMiraObj); }
-  ajustarProyeccion();
+  ajustarProyeccion(inmediato);
+  if (inmediato) { E.camPos.copy(E.camPosObj); E.camMira.copy(E.camMiraObj); VEL.fill(0); }
   const hr = E.heroe;
-  if (hr) hr.grupo.rotation.y = v === 'menu' || v === 'final' ? 0.45 : Math.atan2(E.camino.desde.x - E.camino.hasta.x, E.camino.desde.z - E.camino.hasta.z);
+  if (hr) hr.grupo.rotation.y = v === 'menu' || v === 'final' || v === 'tienda' ? 0.45 : Math.atan2(E.camino.desde.x - E.camino.hasta.x, E.camino.desde.z - E.camino.hasta.z);
 }
-// Cámaras panorámicas del jefe (solo ordenador): cada vista se comprueba proyectando a Cero y al jefe; si alguno
-// quedaría tapado por la interfaz o fuera de la pantalla, se salta.
+// Cámaras del jefe: bajas y mirando hacia arriba, para que imponga. La primera es la de siempre (y la única en vertical);
+// las demás son panorámicas (solo ordenador). En cada una se calcula cuánto bajar la mirada para que Cero quede justo
+// sobre los botones y cuánto puede medir el jefe sin meterse bajo la interfaz.
+const VISTA_JEFE_VERTICAL = { p: [0, 4.6, 11.8], m: [0, 3.8, -4.6] };
 const VISTAS_JEFE = [
-  { p: [0.4, 8.2, 11.6], m: [0.2, 3.5, -5.5] },
-  { p: [-11, 6.5, 6.5], m: [0.6, 3, -5] },
-  { p: [9.5, 7.5, 9], m: [-0.8, 3, -5] },
-  { p: [-3, 12.5, 11], m: [0, 2, -5] },
-  { p: [-6, 3.6, 9.5], m: [0.5, 3.8, -6] },
+  { p: [0.2, 4.4, 11], m: [-0.2, 3.6, -4] },
+  { p: [-8.5, 4.8, 8], m: [0.4, 3.6, -4] },
+  { p: [9, 5.4, 8.5], m: [-0.8, 3.6, -4] },
+  { p: [-2.5, 8, 11.5], m: [0, 2.8, -4] },
+  { p: [-5, 2.8, 9.5], m: [0.4, 4.2, -4] },
 ];
-function vistaVale(v) {
-  const jefe = E.actores.get('jefe');
-  if (!jefe) return false;
-  const cam = E.camara.clone();
-  cam.position.set(...v.p); cam.lookAt(...v.m); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
-  const h = innerHeight, techo = E.margen.arriba * 0.6, suelo = h - E.margen.abajo + 20;
-  const dentro = (pos, y) => {
-    const q = new THREE.Vector3(pos.x, y, pos.z).project(cam);
-    const sx = (q.x * 0.5 + 0.5) * innerWidth, sy = (-q.y * 0.5 + 0.5) * h;
-    return q.z < 1 && sx > 40 && sx < innerWidth - 40 && sy > techo && sy < suelo;
-  };
-  const c = E.heroe.grupo.position, j = jefe.grupo.position;
-  return dentro(c, 0.2) && dentro(c, 2.9) && dentro(j, jefe.alto * 0.34) && dentro(j, jefe.alto * 0.85);
-}
 let iVista = 0;
+const _cj = new THREE.PerspectiveCamera(), _vj = new THREE.Vector3(), _derj = new THREE.Vector3();
+function evaluarVistaJefe(v, jefe) {
+  const w = innerWidth, h = innerHeight, o = E.proyObj;
+  // sitio libre: bajo el marcador más el cartel del jefe, y sobre los botones
+  const techo = E.margen.arriba + Math.max(!E.vertical && h < 600 ? 84 : 64, h * (E.vertical ? 0.105 : 0.12)), suelo = h - E.margen.abajo * 0.88;
+  _cj.fov = o.fov; _cj.aspect = w / h; _cj.near = 0.1; _cj.far = 500;
+  if (o.dx || o.dy) _cj.setViewOffset(w, h, o.dx, o.dy, w, h); else _cj.clearViewOffset();
+  _cj.updateProjectionMatrix();
+  const mirar = (dy) => { _cj.position.set(...v.p); _cj.lookAt(v.m[0], v.m[1] + dy, v.m[2]); _cj.updateMatrixWorld(); };
+  const aqui = (x, y, z) => { _vj.set(x, y, z).project(_cj); return { x: (_vj.x * 0.5 + 0.5) * w, y: (-_vj.y * 0.5 + 0.5) * h, delante: _vj.z < 1 }; };
+  const c = sitioHeroe();
+  let lo = -9, hi = 11; // subir la mirada baja la imagen
+  for (let i = 0; i < 20; i++) { const m = (lo + hi) / 2; mirar(m); if (aqui(c.x, 0, c.z).y > suelo) hi = m; else lo = m; }
+  const dy = lo;
+  mirar(dy);
+  const heroe = aqui(c.x, 1.5, c.z);
+  const j = sitioJefe(), s = jefe.sil0, base = jefe.flota ? 0.5 : 0;
+  _derj.setFromMatrixColumn(_cj.matrixWorld, 0).setY(0).normalize();
+  const cabe = (alto) => {
+    const k = alto / jefe.alto0;
+    if (aqui(j.x, base + s.alto * k, j.z).y < techo) return false;
+    // el cuerpo (las puntas de las alas pueden salirse un poco) dentro de la pantalla
+    for (const lado of [-1, 1]) { const q = aqui(j.x + _derj.x * lado * s.medio * k * 0.56, base + alto * 0.5, j.z + _derj.z * lado * s.medio * k * 0.56); if (q.x < 0 || q.x > w) return false; }
+    return true;
+  };
+  let a = 1, b = jefe.altoMax;
+  if (cabe(b)) a = b; else for (let i = 0; i < 16; i++) { const m = (a + b) / 2; if (cabe(m)) a = m; else b = m; }
+  return { dy, alto: a, heroeBien: heroe.delante && heroe.x > 30 && heroe.x < w - 30 };
+}
+function aplicarVistaJefe(v, dy) { E.camPosObj.set(...v.p); E.camMiraObj.set(v.m[0], v.m[1] + dy, v.m[2]); }
+// Se llama cada vez que cambia el encuadre (empieza el jefe, giro de pantalla, cambios en la interfaz).
+function encuadrarJefe() {
+  const jefe = E.actores.get('jefe');
+  if (E.vista !== 'jefe' || !jefe || !jefe.sil0 || !E.heroe || !E.camino) return;
+  const principal = E.vertical ? VISTA_JEFE_VERTICAL : VISTAS_JEFE[0];
+  const r = evaluarVistaJefe(principal, jefe);
+  jefe.altoObj = Math.max(jefe.altoMin, r.alto);
+  if (!E.vertical && iVista) { const x = evaluarVistaJefe(VISTAS_JEFE[iVista], jefe); aplicarVistaJefe(VISTAS_JEFE[iVista], x.dy); }
+  else { iVista = 0; aplicarVistaJefe(principal, r.dy); }
+}
 export function siguienteVistaJefe() {
-  if (E.vertical || !E.camino) return;
+  const jefe = E.actores.get('jefe');
+  if (E.vertical || !E.camino || !jefe) return;
   for (let k = 1; k <= VISTAS_JEFE.length; k++) {
     const i = (iVista + k) % VISTAS_JEFE.length;
-    if (!vistaVale(VISTAS_JEFE[i])) continue;
+    const r = evaluarVistaJefe(VISTAS_JEFE[i], jefe);
+    if (i && (!r.heroeBien || r.alto < jefe.altoObj * 0.9)) continue; // taparía a alguno: se salta
     iVista = i;
-    E.camPosObj.set(...VISTAS_JEFE[i].p); E.camMiraObj.set(...VISTAS_JEFE[i].m);
+    aplicarVistaJefe(VISTAS_JEFE[i], r.dy);
     return;
   }
 }
 // En vertical la escena va desplazada a la derecha (hueco para el cartel); «El intruso» la quiere centrada.
 export function centrar(si) { if (!!E.centrada === si) return; E.centrada = si; ajustarProyeccion(); }
 // Huecos ocupados por la interfaz (px): la imagen se centra en la zona libre.
-export function margenes(arriba, abajo) {
-  if (Math.abs(E.margen.arriba - arriba) < 2 && Math.abs(E.margen.abajo - abajo) < 2) return;
-  E.margen = { arriba, abajo };
+export function margenes(arriba, abajo, derecha = 0) {
+  if (Math.abs(E.margen.arriba - arriba) < 2 && Math.abs(E.margen.abajo - abajo) < 2 && Math.abs((E.margen.derecha || 0) - derecha) < 2) return;
+  E.margen = { arriba, abajo, derecha };
   ajustarProyeccion();
 }
-function ajustarProyeccion() {
+function ajustarProyeccion(inmediato = false) {
   const w = innerWidth, h = innerHeight, asp = w / h, cam = E.camara;
   if (!cam) return;
+  if (E.vista === 'tienda') {
+    // Cero, entero y centrado en el hueco que deja el panel (encima en vertical, al lado en horizontal)
+    const dcha = E.margen.derecha || 0, alto = Math.max(h * 0.3, h - E.margen.abajo), ancho = Math.max(w * 0.3, w - dcha), dist = 9.1;
+    const grados = (tan) => (2 * Math.atan(tan) * 180) / Math.PI;
+    cam.aspect = asp;
+    E.proyObj = { fov: Math.min(80, Math.max(grados((5 * h) / (alto * 2 * dist)), grados((3.6 * w) / (ancho * 2 * dist * asp)))), dx: dcha / 2, dy: E.margen.abajo / 2 };
+    if (inmediato || !E.proy) { E.proy = { ...E.proyObj }; VEL.fill(0, 6); }
+    aplicarProyeccion();
+    return;
+  }
   const juego = E.vista !== 'menu' && E.vista !== 'final';
   const libre = juego ? Math.max(h * 0.45, h - E.margen.arriba - E.margen.abajo) : h;
   const hfov = ((asp < 0.9 ? 44 : 60) * Math.PI) / 180;
@@ -656,12 +738,14 @@ function ajustarProyeccion() {
   const ref = asp < 0.9 ? 44 : 35;
   const base = (2 * Math.atan(Math.tan((ref * Math.PI) / 360) * (h / libre)) * 180) / Math.PI;
   cam.aspect = asp;
-  cam.fov = Math.min(78, Math.max(vfovAncho, base));
+  const fov = Math.min(78, Math.max(vfovAncho, base));
   const dy = juego ? Math.round((E.margen.abajo - E.margen.arriba) / 2) : 0;
   // en vertical, los Restitos quedan a la derecha para que el cartel quepa a su izquierda
-  const dx = juego && !E.centrada && asp < 0.9 && (E.vista === 'juego' || E.vista === 'jefe') ? -Math.round(w * 0.2) : 0;
-  if (dx || dy) cam.setViewOffset(w, h, dx, dy, w, h); else cam.clearViewOffset();
-  cam.updateProjectionMatrix();
+  const dx = juego && !E.centrada && asp < 0.9 && E.vista === 'juego' ? -Math.round(w * 0.2) : 0; // el jefe, centrado
+  E.proyObj = { fov, dx, dy };
+  if (inmediato || !E.proy) { E.proy = { ...E.proyObj }; VEL.fill(0, 6); }
+  aplicarProyeccion();
+  encuadrarJefe();
 }
 
 // ---------- Look retro CRT (heredado de Palabrones, con sus correcciones) ----------
@@ -726,7 +810,8 @@ export function escalaDibujo(k) { MEDIA.escala = k; if (E.renderer) ajustarTaman
 function ajustarTamano() {
   const w = innerWidth, h = innerHeight;
   const vertical = h > w * 1.05;
-  if (vertical !== E.vertical) {
+  const girada = vertical !== E.vertical;
+  if (girada) {
     E.vertical = vertical;
     if (E.clave) reconstruir();
   }
@@ -757,7 +842,7 @@ function ajustarTamano() {
   P.puntos.material.uniforms.escalaPx.value = escalaPx;
   const amb = E.mundo && E.mundo.ambiente;
   if (amb) amb.puntos.material.size = amb.puntos.material.userData.base * (escalaPx / (pr * h * 0.55));
-  vista(E.vista, true);
+  vista(E.vista, girada);
 }
 
 // ---------- iniciar ----------
@@ -770,7 +855,6 @@ export function iniciar(canvas, { calidad = 'alta', retro = false } = {}) {
   r.toneMapping = THREE.NoToneMapping;
   r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
   r.info.autoReset = false;
-  r.localClippingEnabled = true; // el pelo de Cero se recorta bajo el sombrero
   E.renderer = r;
   crearParticulas();
   E.escena = new THREE.Scene();
@@ -778,7 +862,7 @@ export function iniciar(canvas, { calidad = 'alta', retro = false } = {}) {
   E.entorno = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   E.escena.environment = E.entorno; E.escena.environmentIntensity = 0.42;
   E.camara = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 500);
-  E.escena.add(E.camara); // los Guardianes cuelgan de la cámara
+  E.escena.add(E.camara);
   E.camPos = new THREE.Vector3(0, 7, 10); E.camMira = new THREE.Vector3(0, 1, -5);
   E.camPosObj = E.camPos.clone(); E.camMiraObj = E.camMira.clone();
   E.hemi = new THREE.HemisphereLight(0xffffff, 0x445566, 1.1); E.escena.add(E.hemi);
@@ -834,7 +918,7 @@ const _v = new THREE.Vector3();
 function actualizar(dt, real) {
   const t = E.reloj;
   const k = 1 - Math.exp(-real * 3.2);
-  E.camPos.lerp(E.camPosObj, k); E.camMira.lerp(E.camMiraObj, k);
+  moverCamara(real);
   const menu = E.vista === 'menu' || E.vista === 'final';
   const ox = menu ? Math.sin(t * 0.22) * 0.45 : 0, oy = menu ? Math.sin(t * 0.31) * 0.12 : 0;
   E.trauma = Math.max(0, E.trauma - real * 1.5);
@@ -857,8 +941,8 @@ function actualizar(dt, real) {
   if (h) {
     h.mixer.update(dt);
     if (h.tAnim > 0) { h.tAnim -= dt; if (h.tAnim <= 0 && !h.caido && !E.fiesta) { h.estado = 'quieto'; h.reproducir(h.acc.quieto, { fundido: 0.2 }); } }
-    h.aura.visible = !h.caido;
-    h.grupo.position.y = 0.1 + (E.fiesta ? Math.abs(Math.sin(t * 5)) * 0.8 : 0);
+    if (E.camino) { const s = sitioHeroe(), k2 = 1 - Math.exp(-real * 4); h.grupo.position.x += (s.x - h.grupo.position.x) * k2; h.grupo.position.z += (s.z - h.grupo.position.z) * k2; }
+    h.grupo.position.y = SUELO_HEROE + (E.fiesta ? Math.abs(Math.sin(t * 5)) * 0.8 : 0);
     animarAspecto(h, t);
   }
 
@@ -900,15 +984,15 @@ function actualizar(dt, real) {
   if (E.marca.visible) { E.marca.position.set(obj.grupo.position.x, 0.09, obj.grupo.position.z); E.marca.scale.setScalar(1 + Math.sin(t * 6) * 0.07); E.marca.rotation.z = t; }
   if (E.jefe) {
     const m = E.actores.get('jefe');
+    if (m && m.sil0 && m.estado === 'vivo' && Math.abs(m.alto - m.altoObj) > 0.02) tallarJefe(m, m.alto + (m.altoObj - m.alto) * (1 - Math.exp(-real * 4)));
     E.jefe.aros.forEach((o, i) => {
       if (i >= E.jefe.vivos || !m) return;
       const a = t * 0.7 + (i / E.jefe.aros.length) * Math.PI * 2;
-      o.position.set(m.grupo.position.x + Math.cos(a) * m.alto * 0.62, m.alto * 0.42 + Math.sin(t * 2 + i) * 0.2, m.grupo.position.z + Math.sin(a) * m.alto * 0.4);
+      o.position.set(m.grupo.position.x + Math.cos(a) * m.alto * (E.vertical ? 0.36 : 0.55), m.alto * 0.4 + Math.sin(t * 2 + i) * 0.2, m.grupo.position.z + Math.sin(a) * m.alto * 0.4);
       o.rotation.y = t * 2;
     });
   }
   for (let i = E.efectos.length - 1; i >= 0; i--) if (!E.efectos[i].paso(dt)) E.efectos.splice(i, 1);
-  if (E.guardian) { E.guardian.t += real; for (const c of E.guardian.copias) c.mixer.update(real); colocarGuardian(E.guardian.t); }
   if (E.fiesta) {
     tFuego -= dt;
     if (tFuego <= 0) {
@@ -947,7 +1031,7 @@ export async function prepararMundo(clave, aspecto, alProgreso) {
   quitarTodos();
   if (nuevo) { E.clave = clave; reconstruir(); }
   heroeLevantar(); fiesta(false);
-  vista(E.vista, true);
+  vista(E.vista, nuevo);
   if (nuevo) await precompilar();
 }
 // Carga en segundo plano el resto de modelos.
@@ -959,7 +1043,7 @@ export const cargarEspecies = () => cargarVarios(Object.values(MODELO_ESPECIE));
 // Compila los sombreadores de lo que va a aparecer, para que no haya tirones la primera vez.
 export async function precompilar() {
   const T = E.mundo.tema, temp = [];
-  for (const n of [...T.monstruos, T.jefe.m, 'pareja', 'calderona', 'mano', 'diezmo']) {
+  for (const n of [...T.monstruos, T.jefe.m]) {
     const c = copiaAnimada(n, 1.5);
     if (!c) continue;
     c.raiz.position.set(0, 0, -10); E.escena.add(c.raiz); temp.push(c);
@@ -977,7 +1061,7 @@ export function miniatura(nombre, { tam = 160, tinte = null, silueta = false } =
   if (cacheMini.has(clave)) return cacheMini.get(clave);
   const c = nombre === 'cero' ? crearHeroe() : copiaAnimada(nombre, 2);
   if (!c) return '';
-  if (nombre === 'cero') { animarAspecto(c, 0); c.aura.visible = false; c.sombra.visible = false; c.raiz = c.grupo; }
+  if (nombre === 'cero') { animarAspecto(c, 0); c.sombra.visible = false; c.raiz = c.grupo; }
   if (tinte) teñir(c.modelo, tinte, 0.8);
   if (silueta) c.modelo.traverse((o) => { if (o.isMesh) o.material = new THREE.MeshBasicMaterial({ color: '#aab2e0' }); });
   c.reproducir(c.acc.quieto); c.mixer.update(0.1);
@@ -985,7 +1069,7 @@ export function miniatura(nombre, { tam = 160, tinte = null, silueta = false } =
   esc.environment = E.entorno; esc.environmentIntensity = 0.5;
   esc.add(new THREE.HemisphereLight('#ffffff', '#445566', 1.2));
   const sol = new THREE.DirectionalLight('#ffffff', 2); sol.position.set(2, 4, 5); esc.add(sol);
-  esc.add(c.raiz); c.raiz.rotation.y = 0.35;
+  esc.add(c.raiz); c.raiz.rotation.y = 0.35 + (GIRO[nombre] || 0);
   c.raiz.updateMatrixWorld(true);
   const caja = new THREE.Box3().setFromObject(c.raiz, true), medio = caja.getCenter(new THREE.Vector3()), med = caja.getSize(new THREE.Vector3());
   const radio = Math.max(med.x, med.y) * 0.58 || 1.2;

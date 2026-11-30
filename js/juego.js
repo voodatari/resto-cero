@@ -1,14 +1,14 @@
 // Resto Cero · Reglas de la partida: oleadas, las actividades, especiales, jefes y modos. Todo el tiempo va con el
 // reloj del juego (pausa y explicaciones lo congelan).
-import * as Es from './escena.js?v=1.1.0';
-import { THREE } from './modelos.js?v=1.1.0';
-import * as Et from './etiquetas.js?v=1.1.0';
-import * as Ex from './explicaciones.js?v=1.1.0';
-import * as Pr from './progreso.js?v=1.1.0';
-import { sfx, musica, rejilla } from './audio.js?v=1.1.0';
-import { Generador, configEtapa, preguntaPorque, formatear, sumaCifras, diagnosticar, diagnosticarMulti, cifrasDe, textoSiNo, correctasDe } from './preguntas.js?v=1.1.0';
-import { guionFallo, enPalabras } from './guiones.js?v=1.1.0';
-import { runa, ICONOS, COLOR } from './iconos.js?v=1.1.0';
+import * as Es from './escena.js?v=1.2.0';
+import { THREE } from './modelos.js?v=1.2.0';
+import * as Et from './etiquetas.js?v=1.2.0';
+import * as Ex from './explicaciones.js?v=1.2.0';
+import * as Pr from './progreso.js?v=1.2.0';
+import { sfx, musica } from './audio.js?v=1.2.0';
+import { Generador, configEtapa, preguntaPorque, formatear, sumaCifras, diagnosticar, diagnosticarMulti, cifrasDe, textoSiNo, correctasDe } from './preguntas.js?v=1.2.0';
+import { guionFallo, enPalabras } from './guiones.js?v=1.2.0';
+import { runa, ICONOS, COLOR } from './iconos.js?v=1.2.0';
 
 const $ = (s) => document.querySelector(s);
 export const J = { activo: false, ficha: 0, reto: null, pausado: false, explicando: false, congelado: false };
@@ -20,7 +20,6 @@ const esperar = (seg) => new Promise((ok) => esperas.push({ t: seg, ok, ficha: J
 const sinVoz = () => !window.Voz || window.Voz.estado() !== 'lista';
 function decir(texto) { if (J.op.vozActiva && !sinVoz() && !J.op.mudo) window.Voz.decir(texto); }
 
-const ANIMOS = ['¡Resto cero!', '¡Partido en trozos iguales!', '¡Buen ojo!', '¡Así se hace!', '¡División exacta!', '¡Genial!'];
 const CASI = { 2: '¡Casi! Mira la última cifra.', 3: '¡Casi! Suma las cifras.', 5: '¡Casi! Mira cómo termina.', 10: '¡Casi! Mira la última cifra.' };
 
 // ---------- HUD ----------
@@ -73,6 +72,66 @@ function mecha(f) {
 }
 function peligro() { const p = $('#peligro'); p.classList.remove('flash'); void p.offsetWidth; p.classList.add('flash'); }
 
+// ---------- el poder: con 5 aciertos seguidos se gana uno, que barre a los enemigos y pasa la pregunta ----------
+export const PODER_CADA = 5, PODER_MAX = 3;
+// No hay poder en Práctica ni en los retos que toda la clase compara (Reto del día y Código del profe).
+const conPoder = () => ['aventura', 'crono', 'subita', 'experto'].includes(J.modo);
+function hudPoder() {
+  const b = $('#b-poder');
+  b.classList.toggle('visible', conPoder());
+  const listo = J.poderes > 0 && !!J.reto && J.reto.estado === 'esperando' && J.reto.q.tipo !== 'porque';
+  b.classList.toggle('tiene', J.poderes > 0);
+  b.classList.toggle('listo', listo);
+  b.disabled = !J.poderes;
+  b.querySelector('b').textContent = J.poderes > 1 ? `×${J.poderes}` : '';
+  b.querySelectorAll('i').forEach((p, i) => p.classList.toggle('on', J.poderes >= PODER_MAX || i < J.carga));
+  b.setAttribute('aria-label', J.poderes ? `Usar el poder (tienes ${J.poderes})` : `Poder: ${J.carga} de ${PODER_CADA} aciertos seguidos`);
+}
+// En la Aventura el poder se guarda y se acumula de una etapa a otra.
+function guardarPoder() { if (J.modo === 'aventura') { Pr.P.poder = { n: J.poderes, carga: J.carga }; Pr.guardar(); } }
+function cargarPoder() {
+  if (!conPoder() || J.poderes >= PODER_MAX) return;
+  if (++J.carga >= PODER_CADA) { J.carga = 0; J.poderes++; J.poderNuevo = true; sfx.frenesi(); }
+  guardarPoder(); hudPoder();
+}
+function usarPoder() {
+  const r = J.reto;
+  if (!J.poderes || !r || r.estado !== 'esperando' || !J.responder || r.q.tipo === 'porque') return false;
+  J.poderes--; J.poderNuevo = false;
+  guardarPoder();
+  r.estado = 'resolviendo';
+  hudPoder();
+  J.responder({ poder: true });
+  return true;
+}
+// La descarga: las cuatro runas salen hacia cada enemigo y, al llegar, estalla.
+async function descargar(ids, partirlos) {
+  sfx.frenesi(); Es.temblor(0.4);
+  const vivos = ids.filter((id) => Es.actor(id));
+  await Promise.all(vivos.map((id) => new Promise((ok) => {
+    let hecho = false;
+    const fin = () => { if (!hecho) { hecho = true; ok(); } };
+    [2, 3, 5, 10].forEach((d, i) => Es.lanzarRuna(d, dest(id), i === 3 ? fin : null, 0.3 + i * 0.07));
+    esperar(1).then(fin);
+  })));
+  sfx.partir(); Es.temblor(0.6);
+  for (const id of vivos) {
+    if (partirlos) { Es.partir(id, '#ffe066'); Et.quitar(id); } else Es.golpeado(id);
+  }
+}
+// Pasar la pregunta con el poder: caen todos los enemigos que haya (también el gemelo que esperaba). No cuenta como
+// acierto ni como fallo.
+async function barrer(reto, ficha) {
+  reto.estado = 'resolviendo';
+  mecha(null); bloquearBarra();
+  const ids = [...reto.ids, ...J.cola.flatMap((c) => c.ids)];
+  J.hechas += J.cola.length;
+  J.cola = [];
+  await descargar(ids, true);
+  if (ficha === J.ficha) await esperar(0.6);
+  return { ok: false, poder: true };
+}
+
 // ---------- barra de runas ----------
 function barra(html, clase = '') {
   const b = $('#barra');
@@ -97,6 +156,7 @@ export function empezar(op) {
   Object.assign(J, {
     activo: true, op, modo: op.modo, reto: null, cola: [], giganteHecho: false, pausado: false, explicando: false,
     puntos: 0, racha: 0, mejorRacha: 0, hechas: 0, frenesi: 0, fallosVida: 0, restitos: [], logros: [], responder: null,
+    poderes: op.modo === 'aventura' ? Pr.P.poder.n : 0, carga: op.modo === 'aventura' ? Pr.P.poder.carga : 0, poderNuevo: false,
     informe: new Pr.Informe(op.nombreModo), tiempo: op.duracion ?? null, total: op.total || 0,
     vidasMax: op.vidas ?? 4, vidas: op.vidas ?? 4, cfg: op.cfg, desde: performance.now(),
   });
@@ -107,7 +167,7 @@ export function empezar(op) {
   J.serie = determinista ? Array.from({ length: op.total }, () => J.gen.siguiente(op.cfg)).filter(Boolean) : null;
   Es.E.pausado = false; Es.E.zoomCerca = 0;
   Es.quitarTodos(); Et.limpiar();
-  hudCorazones(); hudPuntos(); hudReloj(); hudRacha(); mecha(null);
+  hudCorazones(); hudPuntos(); hudReloj(); hudRacha(); hudPoder(); mecha(null);
   $('#aviso').className = ''; barra('');
   hudPregunta(op.nombreModo, '');
   Es.vista(op.jefe ? 'jefe' : 'juego');
@@ -141,7 +201,7 @@ async function terminar(victoria, ficha) {
   Es.E.zoomCerca = 0;
   const op = J.op, p = J.informe.precision, perdidas = J.vidasMax - J.vidas;
   let estrellas = 0;
-  if (op.modo === 'aventura' && victoria) estrellas = p >= 0.85 && perdidas <= 1 ? 3 : p >= 0.75 || perdidas <= 2 ? 2 : 1;
+  if (op.modo === 'aventura' && victoria) estrellas = p >= 0.8 && perdidas <= 1 ? 3 : p >= 0.6 || perdidas <= 2 ? 2 : 1;
   const gemas = Math.round(J.puntos / 120) + estrellas * 5;
   if (op.modo !== 'practica') Pr.P.gemas += gemas;
   if (op.semilla === undefined) Pr.P.memoria = J.gen.memoriaNueva(Pr.P.memoria);
@@ -150,25 +210,26 @@ async function terminar(victoria, ficha) {
   Pr.guardar();
   if (alTerminar) alTerminar({ op, victoria, estrellas, puntos: J.puntos, gemas: op.modo === 'practica' ? 0 : gemas, informe: J.informe, restitos: J.restitos, logros: J.logros, mejorRacha: J.mejorRacha });
 }
-function premiar(id) { const l = Pr.darLogro(id); if (l) { J.logros.push(l); aviso(`Logro: <b>${l.nombre}</b>`, 'oro', 2.6); sfx.moneda(); } }
+function premiar(id) { const l = Pr.darLogro(id); if (l) { J.logros.push(l); sfx.moneda(); } } // se enseñan al acabar
 
 // ---------- puntuación, vidas y registro ----------
-function sumarPuntos(base, pos) {
+function sumarPuntos(base) {
   const doble = J.frenesi > 0 ? 2 : 1;
   const total = Math.max(0, Math.round(base + Math.min(J.racha, 20) * 5)) * doble;
   J.puntos += total;
   hudPuntos();
-  if (pos) Et.flotante(pos, `+${total}`, doble > 1 ? 'oro' : '');
+  const m = $('#hud-puntos'); m.classList.remove('sube'); void m.offsetWidth; m.classList.add('sube');
 }
 const FRASES_ANIMO = ['¡Muy bien!', '¡Así se hace!', '¡Genial!', '¡Qué buen ojo!', '¡Resto cero!', '¡Sigue así!', '¡Estupendo!'];
 function acierto() {
+  cargarPoder();
   J.racha++; J.mejorRacha = Math.max(J.mejorRacha, J.racha);
   if (J.racha % 4 === 0) decir(FRASES_ANIMO[(J.racha / 4 + J.hechas) % FRASES_ANIMO.length]);
-  if (J.racha === 10 || (J.racha > 10 && J.racha % 15 === 0)) { J.frenesi = 10; Es.E.zoomCerca = 1; sfx.frenesi(); aviso('¡Frenesí! Puntos dobles', 'oro'); }
+  if (J.racha === 10 || (J.racha > 10 && J.racha % 15 === 0)) { J.frenesi = 10; Es.E.zoomCerca = 1; sfx.frenesi(); }
   if (J.racha >= 15) premiar('racha-15');
   hudRacha();
 }
-function romperRacha() { J.racha = 0; J.frenesi = 0; Es.E.zoomCerca = 0; hudRacha(); }
+function romperRacha() { J.racha = 0; J.frenesi = 0; Es.E.zoomCerca = 0; hudRacha(); if (J.carga) { J.carga = 0; guardarPoder(); hudPoder(); } }
 function perderVida() {
   Es.heroeHerido(); Es.temblor(0.75); peligro(); sfx.golpe();
   if (J.vidasMax > 0) { J.vidas = Math.max(0, J.vidas - 1); hudCorazones(); }
@@ -178,7 +239,7 @@ const segundos = () => (J.reto ? J.reto.reloj : 0);
 function registrar(q, ok, { divisores = q.divisores, correctos = ok, errores = [] } = {}) {
   J.informe.anotar(divisores, correctos, segundos(), errores);
   Pr.anotarRespuesta(divisores, correctos, segundos(), errores);
-  for (const l of Pr.seguimientoLogros(divisores, ok, q)) { J.logros.push(l); aviso(`Logro: <b>${l.nombre}</b>`, 'oro', 2.6); sfx.moneda(); }
+  for (const l of Pr.seguimientoLogros(divisores, ok, q)) { J.logros.push(l); sfx.moneda(); }
   if (ok) { premiar('primer-resto'); if (q.trampa) Pr.anotarAciertoTrampa(q.trampa); }
   else if (!q.repetida && !J.serie) J.gen.registrarFallo(q);
 }
@@ -194,7 +255,6 @@ function soltarRestito(d, n, pos, ataca) {
     const x = Pr.reparar(d, r, n);
     brillante = x.brillante;
     J.restitos.push({ d, r, nuevo: x.nuevo, brillante });
-    if (x.nuevo) aviso(`¡Restito nuevo en la Restidex: resto ${r} del ${d}!`, 'verde');
     if (Pr.especiesConseguidas() === 16) premiar('coleccion');
   }
   Es.restito(id, `${d}-${r}`, desde, { ataca, brillante });
@@ -203,7 +263,8 @@ function soltarRestito(d, n, pos, ataca) {
 }
 
 // ---------- explicación del fallo ----------
-const explicar = () => J.modo === 'practica' || Pr.P.opciones.explicar === 'siempre';
+// Por defecto solo se explica en Práctica; en Opciones se puede activar siempre o quitar del todo.
+const explicar = () => Pr.P.opciones.explicar === 'siempre' || (Pr.P.opciones.explicar === 'practica' && J.modo === 'practica');
 async function explicarFallo(q, resp, ficha) {
   if (!explicar()) return;
   const guion = guionFallo(q, resp);
@@ -218,15 +279,20 @@ async function explicarFallo(q, resp, ficha) {
 }
 
 // ---------- preparar un reto ----------
+// Un punto más rápido de serie; en la Aventura, además, cada etapa aprieta más que la anterior y cada pregunta también.
+const PRISA = 1.18;
 const TIEMPOS = { sino: [14, 11, 10, 10], suma: [30, 22, 20, 18], multi: [24, 20, 18, 17], falta: [26, 22, 20, 18], intruso: [30, 26, 22, 20], construye: [60, 55, 50, 45], resto: [18, 16, 14, 14], porque: [25, 22, 20, 20] };
 function tiempoReto(q) {
   const e = (J.cfg.etapa || 2) - 1;
   let t = TIEMPOS[q.tipo][e];
   t += Math.max(0, String(q.n).length - 2) * (q.tipo === 'multi' ? 1.6 : 0.8);
   if (q.divisores.includes(3) && q.tipo !== 'suma') t += 3.5;
+  if (q.divisores.includes(3)) t += Math.max(0, String(q.n).length - 3) * 0.8; // sumar más cifras lleva su tiempo
   if (J.modo === 'subita') t = Math.max(4.5, t * Math.pow(0.965, J.hechas));
   if (J.modo === 'practica') return 0;
-  return t / (Pr.P.opciones.velocidad || 1);
+  let prisa = PRISA * (Pr.P.opciones.velocidad || 1);
+  if (J.modo === 'aventura') prisa *= (1 + 0.3 * J.cfg.avance) * (1 + 0.03 * Math.min(6, J.hechas));
+  return t / prisa;
 }
 
 function crearReto(q) {
@@ -263,7 +329,7 @@ function presentar(reto) {
   if (q.tipo === 'sino') {
     const d = q.divisores[0];
     hudPregunta(q.texto);
-    const ayuda = d === 3 && J.cfg.etapa >= 2 ? btn('ayuda', `${ICONOS.caldero}<span>Sumar</span>`, 'ayuda') : '';
+    const ayuda = d === 3 ? btn('ayuda', `${ICONOS.caldero}<span>Sumar</span>`, 'ayuda') : '';
     barra(btnRuna(d, 'si') + btn('no', 'No', 'no') + ayuda, 'sino');
   } else if (q.tipo === 'suma') {
     hudPregunta('Suma mágica: toca las cifras', q.texto);
@@ -297,6 +363,8 @@ function presentar(reto) {
     hudPregunta(q.texto, `Sin dividir: usa el criterio del ${q.divisores[0]}`);
     barra(q.opciones.map((r, i) => btn(`opcion:${i}`, r, 'cifra-op')).join(''), `resto n${q.opciones.length}`);
   }
+  hudPoder();
+  if (J.poderNuevo) { J.poderNuevo = false; aviso('¡Poder listo! Toca el rayo', 'oro', 2); }
   // La consigna se lee una vez por tipo de actividad y partida.
   J.consignas = J.consignas || {};
   const clave = J.ficha + ':' + q.tipo;
@@ -352,7 +420,7 @@ async function bucleNormal(ficha) {
       reto.especial = especialPara(q);
       if (reto.especial === 'gigante') J.giganteHecho = true; // uno por etapa como mucho
       if (reto.especial === 'gigante') {
-        const g = J.gen.siguiente({ ...J.cfg, cifrasMin: 5, cifrasMax: 6 }, 'multi');
+        const g = J.gen.siguiente({ ...J.cfg, cifrasMin: Math.min(6, J.cfg.cifrasMax + 1), cifrasMax: Math.min(6, J.cfg.cifrasMax + 2) }, 'multi');
         if (g) { reto = crearReto(g); reto.especial = 'gigante'; reto.tiempo += 6; }
       }
       if (reto.q.tipo === 'intruso') aparecerIntruso(reto);
@@ -365,8 +433,7 @@ async function bucleNormal(ficha) {
           J.cola.push(r2);
           aviso('¡Gemelos! Primero el de la izquierda', 'azul');
         }
-      } else if (J.modo === 'ritmo') await aparecerAlCompas(reto);
-      else aparecer(reto);
+      } else aparecer(reto);
       if (reto.especial === 'camaleon') aviso('¡Camaleón! Ojo, que puede cambiar', 'verde');
       if (reto.especial === 'escudado') aviso('¡Escudado! El número se ve al acercarse', 'morado');
       if (reto.especial === 'gigante') aviso('¡Gigante! Busca todas sus runas', 'naranja');
@@ -380,7 +447,7 @@ async function bucleNormal(ficha) {
     if (ficha !== J.ficha) return;
     J.hechas++; hudReloj();
     // ¿Por qué? (a veces, tras un acierto)
-    if (res.ok && !J.serie && J.cfg.porque && ['sino', 'suma'].includes(reto.q.tipo) && !J.cola.length && J.hechas % 6 === 5 && J.vidas !== 0) {
+    if (res.ok && !J.serie && J.cfg.porque && ['sino', 'suma'].includes(reto.q.tipo) && !J.cola.length && J.hechas % 6 === 3 && J.vidas !== 0) {
       await retoPorque(reto.q, ficha);
     }
     if (ficha !== J.ficha) return;
@@ -388,7 +455,7 @@ async function bucleNormal(ficha) {
   }
   if (ficha !== J.ficha) return;
   const victoria = J.vidasMax === 0 || J.vidas > 0;
-  terminar(J.modo === 'subita' || J.modo === 'experto' || J.modo === 'ritmo' ? true : victoria, ficha);
+  terminar(J.modo === 'subita' || J.modo === 'experto' ? true : victoria, ficha);
 }
 
 async function retoPorque(base, ficha) {
@@ -420,23 +487,16 @@ function aparecerIntruso(reto) {
   reto.anda = false;
 }
 
-async function aparecerAlCompas(reto) {
-  const g = rejilla();
-  if (g) await esperar((Math.ceil(g.pos) - g.pos) * g.pulso);
-  aparecer(reto, { p: 0 });
-  reto.tiempo = g ? g.pulso * 12 : 6.5;
-}
-
 // ---------- entrada del alumno ----------
 export function entrada(accion) {
   const r = J.reto;
   if (!J.activo || J.pausado || J.explicando) return;
   if (accion === 'terminar') { if (J.modo === 'practica' && J.responder) J.responder({ fin: true }); return; }
   if (!r || r.estado !== 'esperando' || !J.responder) return;
+  if (accion === 'poder') { usarPoder(); return; }
   const q = r.q;
   const [a, v] = accion.split(':');
   const enviar = (resp) => {
-    if (J.modo === 'ritmo') { const g = rejilla(); if (g) resp.aCompas = Math.abs(g.pos - Math.round(g.pos)) * g.pulso < 0.13; }
     r.estado = 'resolviendo'; J.responder(resp);
   };
   if (a === 'si' && (q.tipo === 'sino' || (q.tipo === 'suma' && r.sumaLista))) return enviar({ si: true, sumaMal: r.sumaMal });
@@ -481,6 +541,7 @@ export function entrada(accion) {
 export function tecla(k) {
   const r = J.reto;
   if (!r || r.estado !== 'esperando') return false;
+  if (k === 'p') return usarPoder();
   const q = r.q;
   const d = { 2: 2, 3: 3, 5: 5, 0: 10 }[k];
   // En la suma mágica, mientras faltan cifras (o la suma está tapada) los números eligen cifra u opción, no la runa.
@@ -629,20 +690,16 @@ const lanzar = (d, id) => new Promise((ok) => { sfx.runa(d); sfx.lanzar(); Es.la
 function resultadoBoton(a, bien) { const b = botonBarra(a); if (b) b.classList.add(bien ? 'bien' : 'mal'); }
 function bloquearBarra() { $('#barra').classList.add('bloqueada'); }
 
-// Acierto lanzando ÷d: el número se parte en d trozos iguales.
-function exito(id, d, n, partirlo = true) {
-  const pos = posDe(id);
-  Et.trozos(pos, d, n / d, 0, COLOR[d]);
+// Acierto lanzando ÷d: el Restito estalla.
+function exito(id, d, partirlo = true) {
   if (partirlo) { Es.partir(id, COLOR[d]); Et.quitar(id); } else Es.golpeado(id);
   sfx.partir();
 }
-// Sobra resto: se ven los trozos y el Restito que sobra.
-function conResto(id, d, n, ataca) {
-  Et.trozos(posDe(id), d, Math.floor(n / d), n % d, COLOR[d]);
-  soltarRestito(d, n, id, ataca);
-}
+// Sobra resto: salta el Restito que sobra, con su cartelito.
+const conResto = (id, d, n, ataca) => soltarRestito(d, n, id, ataca);
 
 async function resolver(reto, resp, ficha) {
+  if (resp.poder) return barrer(reto, ficha);
   const q = reto.q, id = reto.ids[0];
   reto.estado = 'resolviendo';
   mecha(null);
@@ -668,10 +725,8 @@ async function resolver(reto, resp, ficha) {
       await Et.demostrar(id, d, n, esperar);
       if (ficha !== J.ficha) return ok(false);
       if (real) {
-        acierto(); sfx.acierto([d], J.racha); exito(id, d, n);
-        aviso(ANIMOS[Math.floor(Math.random() * ANIMOS.length)], 'verde', 1.4);
-        sumarPuntos(100 + 100 * (1 - reto.p) + (resp.aCompas ? 60 : 0) - (reto.ayuda ? 40 : 0), posDe(id) || Es.posHeroe(3));
-        if (resp.aCompas) aviso('¡A compás!', 'oro', 1.2);
+        acierto(); sfx.acierto([d], J.racha); exito(id, d);
+        sumarPuntos(100 + 100 * (1 - reto.p) - (reto.ayuda ? 40 : 0));
       } else {
         romperRacha(); sfx.fallo(); aviso(CASI[d], 'rojo');
         conResto(id, d, n, true);
@@ -682,13 +737,13 @@ async function resolver(reto, resp, ficha) {
       await Et.demostrar(id, d, n, esperar);
       if (ficha !== J.ficha) return ok(false);
       if (!real) {
-        acierto(); sfx.acierto([d], J.racha); aviso('¡Bien visto! Sobra, y lo reparas', 'verde', 1.6);
-        sumarPuntos(100 + 100 * (1 - reto.p) + (resp.aCompas ? 60 : 0) - (reto.ayuda ? 40 : 0), Es.posHeroe(3));
+        acierto(); sfx.acierto([d], J.racha);
+        sumarPuntos(100 + 100 * (1 - reto.p) - (reto.ayuda ? 40 : 0));
         conResto(id, d, n, false);
         await esperar(0.35); Es.desvanecer(id); Et.quitar(id);
       } else {
         romperRacha(); sfx.fallo(); aviso(`¡Casi! Sí era divisible por ${d}`, 'rojo'); marcarFalta(d);
-        Et.trozos(posDe(id), d, n / d, 0, COLOR[d]);
+        Et.cuenta(id, d, n);
         await esperar(0.5); Es.alcanza(id); await esperar(0.4); perderVida();
       }
     }
@@ -710,7 +765,7 @@ async function resolver(reto, resp, ficha) {
       await lanzar(d, id);
       if (ficha !== J.ficha) return ok(false);
       await Et.demostrar(id, d, n, esperar);
-      if (n % d === 0) { resultadoBoton(`runa:${d}`, true); exito(id, d, n, false); await esperar(0.45); }
+      if (n % d === 0) { resultadoBoton(`runa:${d}`, true); exito(id, d, false); await esperar(0.45); }
       else {
         resultadoBoton(`runa:${d}`, false); sfx.fallo(); conResto(id, d, n, true); await esperar(1.2);
         if (!danado) { danado = true; perderVida(); }
@@ -722,8 +777,7 @@ async function resolver(reto, resp, ficha) {
     if (bien) {
       acierto();
       sfx.acierto(marcadas, J.racha);
-      aviso(marcadas.length ? ANIMOS[Math.floor(Math.random() * ANIMOS.length)] : '¡Bien visto! Ninguna', 'verde', 1.4);
-      sumarPuntos(120 + 50 * marcadas.length + 100 * (1 - reto.p), posDe(id));
+      sumarPuntos(120 + 50 * marcadas.length + 100 * (1 - reto.p));
       if (!marcadas.length) { const d = q.divisores[Math.floor(Math.random() * q.divisores.length)]; await Et.demostrar(id, d, n, esperar); conResto(id, d, n, false); await esperar(0.3); Es.desvanecer(id); }
       else { Es.partir(id, COLOR[marcadas[marcadas.length - 1]]); }
       Et.quitar(id);
@@ -757,7 +811,7 @@ async function resolver(reto, resp, ficha) {
         if (n % d !== 0) break;
       }
       if (ficha !== J.ficha) return ok(false);
-      if (bien) { acierto(); sfx.acierto(q.divisores, J.racha); aviso(`¡Sí! ${formatear(n)}`, 'verde', 1.4); sumarPuntos(130 + 100 * (1 - reto.p), posDe(id)); exito(id, q.divisores[q.divisores.length - 1], n); }
+      if (bien) { acierto(); sfx.acierto(q.divisores, J.racha); sumarPuntos(130 + 100 * (1 - reto.p)); exito(id, q.divisores[q.divisores.length - 1]); }
       else {
         romperRacha(); sfx.fallo(); aviso('¡Casi!', 'rojo'); resultadoBoton(`opcion:${q.opciones.indexOf(q.correcta)}`, true);
         const d = q.divisores.find((x) => n % x !== 0);
@@ -780,11 +834,11 @@ async function resolver(reto, resp, ficha) {
     if (bien) {
       await lanzar(d, idRaro); if (ficha !== J.ficha) return ok(false);
       await Et.demostrar(idRaro, d, q.numeros[q.raro], esperar);
-      acierto(); sfx.acierto([d], J.racha); aviso(q.buscaNo ? '¡Ese es el intruso!' : '¡Ese es!', 'verde', 1.5);
-      sumarPuntos(160 + 80 * (1 - reto.p), posDe(idRaro));
+      acierto(); sfx.acierto([d], J.racha);
+      sumarPuntos(160 + 80 * (1 - reto.p));
       for (let k = 0; k < 4; k++) {
         const x = reto.ids[k], n = q.numeros[k];
-        if (n % d === 0) exito(x, d, n); else { conResto(x, d, n, false); Es.desvanecer(x); Et.quitar(x); }
+        if (n % d === 0) exito(x, d); else { Es.desvanecer(x); Et.quitar(x); }
         await esperar(0.28);
       }
     } else {
@@ -794,7 +848,7 @@ async function resolver(reto, resp, ficha) {
         await lanzar(d, x); if (ficha !== J.ficha) return ok(false);
         await Et.demostrar(x, d, n, esperar);
         aviso(n % d === 0 ? `Ese sí es divisible por ${d}` : `Ese no es divisible por ${d}`, 'rojo');
-        if (n % d !== 0) conResto(x, d, n, true); else Et.trozos(posDe(x), d, n / d, 0, COLOR[d]);
+        if (n % d !== 0) conResto(x, d, n, true); else Et.cuenta(x, d, n);
       } else aviso('¡Se acabó el tiempo!', 'rojo');
       Et.marcar(idRaro, 'correcta');
       await esperar(1.1); perderVida(); await esperar(0.7);
@@ -809,7 +863,7 @@ async function resolver(reto, resp, ficha) {
     registrar(q, bien);
     if (!resp.omitido) resultadoBoton(`opcion:${resp.i}`, bien);
     resultadoBoton(`opcion:${q.correcta}`, true);
-    if (bien) { sfx.acierto(q.divisores, J.racha); aviso('¡Esa es la razón!', 'verde', 1.4); sumarPuntos(120, Es.posHeroe(3)); await esperar(0.9); }
+    if (bien) { sfx.acierto(q.divisores, J.racha); sumarPuntos(120); await esperar(0.9); }
     else { sfx.fallo(); aviso('¡Casi!', 'rojo'); await esperar(1); await explicarFallo(q, resp, ficha); }
     return ok(bien);
   }
@@ -825,7 +879,7 @@ async function resolver(reto, resp, ficha) {
       if (n % d !== 0) break;
     }
     if (ficha !== J.ficha) return ok(false);
-    if (bien) { acierto(); sfx.acierto(q.divisores, J.racha); aviso('¡El mayor posible!', 'verde', 1.6); sumarPuntos(220, posDe(id)); exito(id, q.divisores[q.divisores.length - 1], n); }
+    if (bien) { acierto(); sfx.acierto(q.divisores, J.racha); sumarPuntos(220); exito(id, q.divisores[q.divisores.length - 1]); }
     else if (falla) {
       romperRacha(); sfx.fallo(); aviso('¡Casi!', 'rojo');
       conResto(id, falla, n, true); await esperar(0.35); Es.desvanecer(id); Et.quitar(id); await esperar(1.1); perderVida();
@@ -846,10 +900,9 @@ async function resolver(reto, resp, ficha) {
   await Et.demostrar(id, d, q.n, esperar);
   if (ficha !== J.ficha) return ok(false);
   if (bien) {
-    acierto(); sfx.acierto([d], J.racha); sumarPuntos(150 + 100 * (1 - reto.p), posDe(id));
+    acierto(); sfx.acierto([d], J.racha); sumarPuntos(150 + 100 * (1 - reto.p));
     J.expertos = (J.expertos || 0) + 1; if (J.expertos >= 10) premiar('experto');
-    aviso(q.n % d ? `¡Exacto! Sobra ${q.n % d}` : '¡Exacto! No sobra nada', 'verde', 1.6);
-    if (q.n % d) { conResto(id, d, q.n, false); Es.desvanecer(id); Et.quitar(id); } else exito(id, d, q.n);
+    if (q.n % d) { conResto(id, d, q.n, false); Es.desvanecer(id); Et.quitar(id); } else exito(id, d);
   } else {
     romperRacha(); sfx.fallo(); aviso(`¡Casi! Sobra ${q.n % d}`, 'rojo');
     if (q.n % d) conResto(id, d, q.n, true); Es.alcanza(id); await esperar(1); perderVida();
@@ -863,7 +916,7 @@ async function resolver(reto, resp, ficha) {
 const NOMBRE_JEFE = ['El Gemelón', 'Capitán Diez', 'Don Puño', 'El Huesos del Cruce', 'Dragón Burbujas', 'El Rey Resto'];
 async function bucleJefe(ficha) {
   const mundo = J.op.mundo, rey = mundo === 6;
-  const GOLPES = 6;
+  const GOLPES = 4;
   Es.crearJefe(GOLPES);
   musica('jefe');
   aviso(`${NOMBRE_JEFE[mundo - 1]} · rompe sus ${GOLPES} escudos`, 'morado', 2.8);
@@ -878,16 +931,16 @@ async function bucleJefe(ficha) {
   else cfg.tipos = { multi: 3, sino: 2, falta: 2 };
   while (ficha === J.ficha && golpes < GOLPES && J.vidas > 0) {
     // En la fase 3 lanza Restitos hijos que hay que resolver deprisa.
-    if (fase === 3 && turno % 2 === 0) {
-      const q = siguientePregunta({ ...cfg, tipos: { sino: 1 }, cifrasMin: 2, cifrasMax: 3 });
+    if (fase === 3 && turno % 2 === 1) {
+      const q = siguientePregunta({ ...cfg, tipos: { sino: 1 }, cifrasMax: cfg.cifrasMin });
       if (q) {
         const reto = crearReto(q);
         const id = idMonstruo();
-        const p0 = 0.5;
-        Es.nuevoMonstruo(id, { p: p0, carril: Es.E.vertical ? 0.9 : -1.3, alto: 1.5 });
-        reto.ids = [id]; reto.p = reto.p0 = p0; reto.anda = true; reto.tiempo = Math.max(5, reto.tiempo * 0.6);
-        Et.poner(id, { n: q.n, objetivo: true });
-        aviso('¡Un Restito hijo! Rápido', 'naranja', 1.4);
+        const p0 = 0.8; // delante del jefe
+        Et.quitar('jefe');
+        Es.nuevoMonstruo(id, { p: p0, carril: Es.E.vertical ? -0.9 : -1.2, alto: 1.5 });
+        reto.ids = [id]; reto.p = reto.p0 = p0; reto.anda = true; reto.tiempo = Math.max(4.5, reto.tiempo * 0.6);
+        Et.poner(id, { n: q.n, objetivo: true, pecho: true, clase: 'hijo' }); // encima de él: a los lados están Cero y el botón
         presentar(reto);
         const resp = await respuesta();
         if (ficha !== J.ficha) return;
@@ -915,10 +968,10 @@ async function bucleJefe(ficha) {
     if (bien) {
       golpes++;
       Es.romperEscudo(); sfx.escudo();
-      if (rey && golpes % 3 === 2 && q.tipo === 'sino') await retoPorque(q, ficha);
+      if (rey && golpes % 3 === 2 && q.tipo === 'sino' && !resp.poder) await retoPorque(q, ficha);
     }
     if (ficha !== J.ficha) return;
-    const nueva = golpes >= 4 ? 3 : golpes >= 2 ? 2 : 1;
+    const nueva = golpes >= 3 ? 3 : golpes >= 2 ? 2 : 1;
     if (nueva !== fase && golpes < GOLPES) { fase = nueva; Es.rugir(); sfx.rugido(); aviso(`Fase ${fase}: ¡más rápido!`, 'rojo', 2); await esperar(1.4); }
     else await esperar(0.5);
   }
@@ -932,7 +985,6 @@ async function bucleJefe(ficha) {
     Es.partir('jefe', Es.E.mundo.tema.jefe.color); Et.quitar('jefe'); sfx.partir();
     Es.quitarJefe();
     if (rey) premiar('rey');
-    aviso('¡Resto cero!', 'oro', 2.4);
     await esperar(0.9);
   }
   terminar(J.vidas > 0, ficha);
@@ -942,6 +994,8 @@ async function resolverJefe(reto, resp, ficha) {
   const q = reto.q;
   reto.estado = 'resolviendo';
   mecha(null); bloquearBarra();
+  // El poder rompe un escudo sin responder.
+  if (resp.poder) { await descargar(['jefe'], false); if (ficha !== J.ficha) return false; await esperar(0.4); return true; }
   let bien = false, errores = [], correctos = false, runas = [];
   const n0 = q.n;
   if (q.tipo === 'sino') {
@@ -969,13 +1023,13 @@ async function resolverJefe(reto, resp, ficha) {
   for (const d of runas) {
     await lanzar(d, 'jefe'); if (ficha !== J.ficha) return false;
     await Et.demostrar('jefe', d, n, esperar); if (ficha !== J.ficha) return false;
-    Et.trozos(posDe('jefe'), d, Math.floor(n / d), n % d, COLOR[d]);
-    await esperar(0.35);
+    Es.golpeado('jefe');
+    Et.cuenta('jefe', d, n);
+    await esperar(0.45);
   }
   if (bien) {
     acierto(); sfx.acierto(q.tipo === 'multi' ? q.correctas : q.divisores, J.racha);
-    sumarPuntos(160 + 100 * (1 - reto.p), posDe('jefe'));
-    aviso('¡Escudo roto!', 'verde', 1.2);
+    sumarPuntos(160 + 100 * (1 - reto.p));
   } else {
     romperRacha(); sfx.fallo(); aviso(resp.omitido ? '¡Ha cargado su ataque!' : '¡Casi!', 'rojo');
     await new Promise((ok) => { let hecho = false; const fin = () => { if (!hecho) { hecho = true; ok(); } }; Es.ataqueJefe(fin); esperar(1.2).then(fin); });
@@ -989,7 +1043,7 @@ async function resolverJefe(reto, resp, ficha) {
 
 // El Rey Resto: cada acierto le arranca una cifra hasta dejarlo en 0.
 async function faseFinal(ficha) {
-  let s = String(siguientePregunta({ ...J.cfg, tipos: { sino: 1 }, cifrasMin: 4, cifrasMax: 4 })?.n || 4820);
+  let s = String(siguientePregunta({ ...J.cfg, tipos: { sino: 1 }, cifrasMin: 3, cifrasMax: 3 })?.n || 480);
   Es.rugir(); sfx.rugido();
   aviso('¡Fase final! Arráncale las cifras hasta el cero', 'oro', 3);
   await esperar(1.8);

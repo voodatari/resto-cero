@@ -1,6 +1,6 @@
 // Resto Cero · Los seis mundos: islas flotantes sobre un mar de nubes, cada una con su paleta y su decorado.
 // El decorado es estático: se instancia por modelo y las piezas sueltas se funden por material.
-import { THREE, mergeGeometries, copiaEstatica, listo } from './modelos.js?v=1.1.0';
+import { THREE, mergeGeometries, copiaEstatica, listo } from './modelos.js?v=1.2.0';
 
 export const MUNDOS_3D = {
   prados: {
@@ -88,8 +88,69 @@ export function modelosMundo(clave) {
   const s = new Set([...T.monstruos, T.jefe.m]);
   for (const d of T.decor) d.m.forEach((m) => s.add(m));
   for (const f of T.fijos) s.add(f.m);
-  if (T.aves) s.add('ave');
   return [...s];
+}
+
+// ---------- gaviotas: cuerpo y dos alas dibujados por el juego ----------
+function pintada(geo, color) {
+  const g = geo.index ? geo.toNonIndexed() : geo, n = g.attributes.position.count, c = new THREE.Color(color), col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.deleteAttribute('uv');
+  return g;
+}
+function geoGaviota() {
+  // mira hacia +Z
+  const cuerpo = pintada(new THREE.SphereGeometry(0.15, 10, 8).scale(0.85, 0.8, 2.1), '#ffffff');
+  const cabeza = pintada(new THREE.SphereGeometry(0.1, 10, 8).translate(0, 0.07, 0.32), '#ffffff');
+  const pico = pintada(new THREE.ConeGeometry(0.035, 0.17, 6).rotateX(Math.PI / 2).translate(0, 0.055, 0.48), '#ff9d1c');
+  const cola = pintada(new THREE.ConeGeometry(0.13, 0.3, 4).rotateX(-Math.PI / 2).scale(1.3, 0.18, 1).translate(0, 0.01, -0.4), '#cfd8e3');
+  const ojos = [-1, 1].map((l) => pintada(new THREE.SphereGeometry(0.018, 6, 5).translate(l * 0.075, 0.1, 0.37), '#1b2352'));
+  return mergeGeometries([cuerpo, cabeza, pico, cola, ...ojos]);
+}
+function geoAla(lado) {
+  // tres tramos con el codo adelantado: blanco junto al cuerpo, gris y la punta negra
+  const P = [[0.06, 0, 0.15], [0.06, 0, -0.13], [0.42, 0.05, 0.19], [0.42, 0.05, -0.08], [0.72, 0.03, 0.08], [0.72, 0.03, -0.11], [1.0, 0, -0.14]];
+  const tramos = [[[0, 2, 1], [1, 2, 3]], [[2, 4, 3], [3, 4, 5]], [[4, 6, 5]]], colores = ['#ffffff', '#aebbca', '#232a3d'];
+  const pos = [], col = [];
+  tramos.forEach((tris, t) => {
+    const c = new THREE.Color(colores[t]);
+    for (const tri of tris) for (const i of tri) { pos.push(P[i][0] * lado, P[i][1], P[i][2]); col.push(c.r, c.g, c.b); }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3));
+  g.computeVertexNormals();
+  return g;
+}
+// Todas las gaviotas se dibujan con 3 llamadas (cuerpos, alas izquierdas y alas derechas).
+function gaviotas(grupo, animados, n, r) {
+  const mat = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, flatShading: true, side: THREE.DoubleSide, emissive: '#2a3350', emissiveIntensity: 0.35 });
+  const piezas = [geoGaviota(), geoAla(1), geoAla(-1)].map((g) => {
+    const m = new THREE.InstancedMesh(g, mat(), n);
+    m.frustumCulled = false; m.userData.propio = true;
+    grupo.add(m);
+    return m;
+  });
+  const vuelos = Array.from({ length: n }, () => ({ rad: 9 + r() * 9, alt: 6 + r() * 4, fase: r() * 6.28, v: 0.18 + r() * 0.14, tam: 0.8 + r() * 0.35 }));
+  const m = new THREE.Matrix4(), ala = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), p = new THREE.Vector3(), s = new THREE.Vector3();
+  animados.push((dt, t) => {
+    vuelos.forEach((g, i) => {
+      const k = t * g.v + g.fase;
+      p.set(Math.cos(k) * g.rad, g.alt + Math.sin(k * 3) * 0.5, -12 + Math.sin(k) * g.rad * 0.6);
+      // el pico apunta hacia donde avanza, y se ladea un poco en la curva
+      e.set(-Math.cos(k * 3) * 0.08, Math.atan2(-Math.sin(k) * g.rad, Math.cos(k) * g.rad * 0.6), 0.2);
+      q.setFromEuler(e); s.setScalar(g.tam);
+      m.compose(p, q, s);
+      piezas[0].setMatrixAt(i, m);
+      // aletea a ratos y a ratos planea
+      const fuerza = Math.min(1, Math.max(0, Math.sin(t * 0.7 + g.fase * 3) * 2.5 + 1));
+      const bate = 0.12 + Math.sin(t * 7.5 + g.fase) * (0.08 + 0.62 * fuerza);
+      piezas[1].setMatrixAt(i, ala.makeRotationZ(bate).premultiply(m));
+      piezas[2].setMatrixAt(i, ala.makeRotationZ(-bate).premultiply(m));
+    });
+    for (const x of piezas) x.instanceMatrix.needsUpdate = true;
+  });
 }
 
 export function rngSemilla(s) { return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }
@@ -282,9 +343,7 @@ export function construirMundo(clave, camino, calidad) {
   cinta.position.addScaledVector(dir.clone().normalize(), 1.2); cinta.position.y = 0.025;
   cinta.rotation.y = Math.atan2(dir.x, dir.z); cinta.receiveShadow = true; cinta.userData.propio = true;
   g.add(cinta);
-  // Plataforma redonda de Cero y portal de salida de los Restitos.
-  const ruedo = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.5, 0.16, 36), estandar({ color: T.camino[1] }));
-  ruedo.position.set(camino.hasta.x, 0.02, camino.hasta.z); ruedo.receiveShadow = true; ruedo.userData.propio = true; g.add(ruedo);
+  // Portal de salida de los Restitos.
   const portal = new THREE.Group();
   const aro = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.22, 10, 36), estandar({ color: T.borde, emissive: T.jefe.color, emissiveIntensity: 0.5 }));
   const velo = new THREE.Mesh(new THREE.CircleGeometry(1.95, 32), new THREE.MeshBasicMaterial({ color: T.jefe.color, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false }));
@@ -331,13 +390,7 @@ export function construirMundo(clave, camino, calidad) {
     copias.push(c);
   }
   optimizar(g, copias);
-  if (T.aves && listo('ave')) {
-    for (let i = 0; i < T.aves; i++) {
-      const a = copiaEstatica('ave', 0.55, false), rad = 9 + r() * 9, alt = 6 + r() * 4, fase = r() * 6, v = 0.18 + r() * 0.14;
-      g.add(a);
-      animados.push((dt, t) => { const k = t * v + fase; a.position.set(Math.cos(k) * rad, alt + Math.sin(k * 3) * 0.5, -12 + Math.sin(k) * rad * 0.6); a.rotation.y = -k; a.scale.y = 1 + Math.sin(t * 9 + fase) * 0.25; });
-    }
-  }
+  if (T.aves) gaviotas(g, animados, T.aves, r);
   return { grupo: g, animados, tema: T };
 }
 

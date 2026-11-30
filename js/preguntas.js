@@ -116,33 +116,33 @@ export function azar(semilla) {
 }
 
 // ---------- mundos y etapas ----------
+// En la Aventura se preguntan los cuatro criterios desde la primera etapa; `divisores` es la runa que da nombre al mundo
+// (y la que conquista en la Criba). La dificultad sube con las cifras, la velocidad, las trampas y los formatos.
 export const MUNDOS = [
-  { id: 1, clave: 'prados', nombre: 'Prados Pareja', divisores: [2], cifras: [[2, 2], [2, 3], [3, 4], [2, 4]] },
-  { id: 2, clave: 'muelle', nombre: 'Muelle del Diez', divisores: [10], repaso: [2], cifras: [[2, 2], [2, 3], [3, 4], [2, 4]] },
-  { id: 3, clave: 'mercado', nombre: 'Mercado de la Mano', divisores: [5], repaso: [2, 10], cifras: [[2, 2], [2, 3], [3, 4], [2, 4]] },
-  { id: 4, clave: 'cruce', nombre: 'Cruce de la Última Cifra', divisores: [2, 5, 10], cifras: [[3, 3], [3, 4], [4, 5], [3, 5]] },
-  { id: 5, clave: 'volcan', nombre: 'Volcán Calderona', divisores: [3], repaso: [2, 5, 10], cifras: [[2, 2], [2, 3], [3, 4], [2, 4]] },
-  { id: 6, clave: 'ciudadela', nombre: 'Ciudadela de las Cuatro Runas', divisores: [2, 3, 5, 10], cifras: [[3, 4], [4, 5], [4, 6], [5, 6]] },
+  { id: 1, clave: 'prados', nombre: 'Prados Pareja', divisores: [2], cifras: [[2, 2], [2, 2], [2, 3], [2, 3]] },
+  { id: 2, clave: 'muelle', nombre: 'Muelle del Diez', divisores: [10], cifras: [[2, 3], [3, 3], [3, 3], [3, 3]] },
+  { id: 3, clave: 'mercado', nombre: 'Mercado de la Mano', divisores: [5], cifras: [[3, 3], [3, 4], [3, 4], [3, 4]] },
+  { id: 4, clave: 'cruce', nombre: 'Cruce de la Última Cifra', divisores: [2, 5, 10], cifras: [[3, 4], [4, 4], [4, 5], [4, 5]] },
+  { id: 5, clave: 'volcan', nombre: 'Volcán Calderona', divisores: [3], cifras: [[4, 5], [4, 5], [4, 5], [4, 5]] },
+  { id: 6, clave: 'ciudadela', nombre: 'Ciudadela de las Cuatro Runas', divisores: [2, 3, 5, 10], cifras: [[4, 5], [5, 5], [5, 6], [5, 6]] },
 ];
 export const topeSuma = (mundo) => (mundo === 6 ? MAX_SUMA_3 : 27);
 const PROPORCION_TRAMPAS = [0, 0.25, 0.4, 0.4]; // etapas 1, 2, 3 y jefe
 
-// Actividades de cada mundo y etapa (pesos). Desde la primera etapa se mezclan formatos y, a partir del mundo 2,
-// también los criterios ya aprendidos (repaso), para que no sea siempre lo mismo.
+// Actividades de cada mundo y etapa (pesos). Desde la primera etapa se mezclan formatos.
 const ACTIVIDADES = {
   1: [{ sino: 5, intruso: 2, falta: 1 }, { sino: 4, intruso: 2, falta: 2 }, { sino: 3, falta: 3, intruso: 2 }],
   2: [{ sino: 5, falta: 2, intruso: 1 }, { sino: 3, multi: 3, falta: 1, intruso: 1 }, { sino: 2, multi: 3, falta: 2, intruso: 1 }],
   3: [{ sino: 4, multi: 2, falta: 1, intruso: 1 }, { sino: 2, multi: 3, falta: 2, intruso: 1 }, { sino: 2, multi: 3, falta: 1, intruso: 1, construye: 1 }],
   4: [{ sino: 3, multi: 4, falta: 1 }, { multi: 4, sino: 2, falta: 2, intruso: 1 }, { multi: 4, falta: 2, intruso: 2, sino: 1, construye: 1 }],
-  5: [{ suma: 4, sino: 3, falta: 1 }, { suma: 2, sino: 3, multi: 2, falta: 1, intruso: 1 }, { sino: 3, multi: 3, falta: 2, intruso: 1 }],
+  5: [{ suma: 2, sino: 5, falta: 1 }, { suma: 2, sino: 3, multi: 2, falta: 1, intruso: 1 }, { sino: 3, multi: 3, falta: 2, intruso: 1 }],
   6: [{ multi: 6, sino: 2, falta: 2 }, { multi: 5, falta: 2, intruso: 1, construye: 2, sino: 1 }, { multi: 5, falta: 2, intruso: 1, construye: 2, sino: 1 }],
 };
-// Configuración de una etapa de la Aventura (etapa 1..3; 4 = jefe).
+// Configuración de una etapa de la Aventura (etapa 1..3; 4 = jefe). `avance` va de 0 (primera etapa) a 1 (último jefe).
 export function configEtapa(mundo, etapa) {
   const M = MUNDOS[mundo - 1], [min, max] = M.cifras[etapa - 1];
-  const repaso = M.repaso || [];
   return {
-    mundo, etapa, divisores: [...M.divisores, ...repaso].sort((a, b) => a - b), nuevo: repaso.length ? M.divisores[0] : null,
+    mundo, etapa, divisores: DIVISORES.slice(), nuevo: null, variado: true, avance: ((mundo - 1) * 4 + etapa - 1) / 23,
     cifrasMin: min, cifrasMax: max, trampas: PROPORCION_TRAMPAS[etapa - 1], topeSuma: topeSuma(mundo),
     tipos: { ...ACTIVIDADES[mundo][Math.min(etapa, 3) - 1] }, porque: etapa >= 2, vocabulario: mundo >= 4,
   };
@@ -186,13 +186,14 @@ export class Generador {
     this.conjuntos = [];   // conjuntos correctos en multi
     this.nuevos = { 2: [], 3: [], 5: [], 10: [] };
     this.indice = 0;
-    this.credito = 0;      // reparto exacto de la proporción de trampas
+    this.credito = this.r() * 0.99; // reparto exacto de la proporción de trampas, también en partidas cortas
     this.pendientes = [];  // fallos que vuelven
     this.repetidas = 0;
     this.cuentaDiv = { 2: 0, 3: 0, 5: 0, 10: 0 };
     this.bolsa = new Map();
     this.ultimoTipo = null;
     this.ultimosDiv = [];
+    this.deuda3 = 0;
   }
 
   // Reparte según pesos sin rachas largas del azar (bolsa barajada).
@@ -207,9 +208,32 @@ export class Generador {
     return b.pop();
   }
 
-  // Qué criterio toca: el nuevo del mundo sale la mitad de las veces y el resto repasa; nunca tres seguidas del mismo.
+  // En la Aventura los criterios salen de una bolsa barajada (los cuatro cada poco; el que más cuesta, dos veces) y
+  // nunca dos veces seguidas el mismo.
+  deBolsaDivisor(divisores) {
+    const a = this.adaptacion && this.adaptacion.porDivisor;
+    let b = this.bolsa.get('divisor');
+    if (!b || !b.length) {
+      b = [];
+      for (const d of divisores) {
+        b.push(d);
+        if (a && a[d] && a[d].total >= 5 && a[d].aciertos / a[d].total < 0.65) b.push(d);
+      }
+      // los turnos que ya gastó la suma mágica (que siempre es del 3) se descuentan
+      while (this.deuda3 > 0 && b.includes(3)) { b.splice(b.indexOf(3), 1); this.deuda3--; }
+      b = this.r.mezclar(b);
+      this.bolsa.set('divisor', b);
+    }
+    const ultimo = this.ultimosDiv[this.ultimosDiv.length - 1];
+    const i = b.findIndex((d) => d !== ultimo);
+    if (i < 0) { const otros = divisores.filter((d) => d !== ultimo); return this.r.de(otros); }
+    return b.splice(i, 1)[0];
+  }
+
+  // Qué criterio toca fuera de la Aventura: reparto equilibrado, con más peso al que falla; nunca tres seguidas.
   elegirDivisor(divisores, nuevo = null) {
     if (divisores.length === 1) return divisores[0];
+    if (this.variado) return this.deBolsaDivisor(divisores);
     const a = this.adaptacion && this.adaptacion.porDivisor;
     const h = this.ultimosDiv, repetido = h.length >= 2 && h[h.length - 1] === h[h.length - 2] ? h[h.length - 1] : null;
     const total = divisores.reduce((s, d) => s + this.cuentaDiv[d], 0);
@@ -317,6 +341,7 @@ export class Generador {
 
   // Siguiente pregunta según la configuración. `tipo` fuerza una actividad.
   siguiente(cfg, tipo = null) {
+    this.variado = !!cfg.variado;
     // ¿Toca repetir un fallo?
     const i = this.pendientes.findIndex((p) => p.en <= this.indice && p.q.divisores.every((d) => cfg.divisores.includes(d)));
     if (i >= 0 && !tipo) {
@@ -350,6 +375,7 @@ export class Generador {
 
   sino(cfg, tipo = 'sino') {
     const d = tipo === 'suma' ? 3 : this.elegirDivisor(cfg.divisores, cfg.nuevo);
+    if (tipo === 'suma' && this.variado) { const b = this.bolsa.get('divisor'), i = b ? b.indexOf(3) : -1; if (i >= 0) b.splice(i, 1); else this.deuda3++; }
     let si = this.elegirRespuesta();
     const posibles = trampasPosibles(d, si);
     let trampa = this.tocaTrampa(cfg.trampas || 0, posibles.length > 0) ? this.elegirTrampa(posibles) : null;
@@ -496,10 +522,11 @@ export class Generador {
   // Construye el número: ordenar las fichas para formar el MAYOR divisible.
   construye(cfg) {
     const r = this.r;
+    if (cfg.cifrasMax < 3) return null;
     const objetivos = [[5], [10], [2], [2, 3], [3, 5]].filter((o) => o.every((d) => cfg.divisores.includes(d) || cfg.divisores.length > 1));
     for (let intento = 0; intento < 600; intento++) {
       const obj = r.de(objetivos);
-      const k = r.entero(3, Math.min(5, cfg.cifrasMax));
+      const k = r.entero(Math.min(5, Math.max(3, cfg.cifrasMin)), Math.min(5, cfg.cifrasMax));
       const fichas = [];
       while (fichas.length < k) { const c = r.entero(0, 9); if (!fichas.includes(c)) fichas.push(c); }
       if (cfg.topeSuma && fichas.reduce((a, b) => a + b, 0) > cfg.topeSuma) continue;

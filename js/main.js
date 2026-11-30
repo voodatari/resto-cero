@@ -1,18 +1,17 @@
 // Resto Cero · Pantallas, menús y flujo.
-import * as Es from './escena.js?v=1.1.0';
-import * as Et from './etiquetas.js?v=1.1.0';
-import * as Ex from './explicaciones.js?v=1.1.0';
-import * as J from './juego.js?v=1.1.0';
-import * as Gr from './grupo.js?v=1.1.0';
-import * as Mapa from './mapa.js?v=1.1.0';
-import * as Pr from './progreso.js?v=1.1.0';
-import { sfx, musica, volumenes, precargarMusica, rejilla } from './audio.js?v=1.1.0';
-import { MUNDOS, configEtapa, configLibre, codificarReto, descodificarReto, semillaDelDia, formatear, DIVISORES } from './preguntas.js?v=1.1.0';
-import { NOMBRE_RUNA } from './guiones.js?v=1.1.0';
-import { runa, ICONOS, COLOR } from './iconos.js?v=1.1.0';
-import { sinScroll, ajustarVisibles } from './ajuste.js?v=1.1.0';
+import * as Es from './escena.js?v=1.2.0';
+import * as Et from './etiquetas.js?v=1.2.0';
+import * as Ex from './explicaciones.js?v=1.2.0';
+import * as J from './juego.js?v=1.2.0';
+import * as Gr from './grupo.js?v=1.2.0';
+import * as Mapa from './mapa.js?v=1.2.0';
+import * as Pr from './progreso.js?v=1.2.0';
+import { sfx, musica, volumenes, precargarMusica } from './audio.js?v=1.2.0';
+import { MUNDOS, configEtapa, configLibre, codificarReto, descodificarReto, semillaDelDia, formatear, DIVISORES } from './preguntas.js?v=1.2.0';
+import { runa, ICONOS, COLOR } from './iconos.js?v=1.2.0';
+import { sinScroll, ajustarVisibles } from './ajuste.js?v=1.2.0';
 
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 const P = Pr.P;
@@ -43,6 +42,9 @@ function medirMargenes() {
   } else if (pantalla === 'p-clase') {
     const a = $('#p-clase .cl-arriba'), b = $('#p-clase .cl-abajo');
     if (a && b) Es.margenes(a.getBoundingClientRect().bottom * 0.75, innerHeight - b.getBoundingClientRect().top);
+  } else if (pantalla === 'p-tienda') {
+    const r = $('#tienda').getBoundingClientRect();
+    if (innerHeight > innerWidth * 1.05) Es.margenes(0, innerHeight - r.top); else Es.margenes(0, 0, innerWidth - r.left);
   } else Es.margenes(0, 0);
 }
 addEventListener('resize', () => { ajustar(); setTimeout(ajustar, 300); });
@@ -105,7 +107,7 @@ let vineta = 0, despuesHistoria = null;
 async function historia(despues = menu) {
   despuesHistoria = despues;
   await Es.cargarEspecies();
-  const { cargarVarios } = await import('./modelos.js?v=1.1.0');
+  const { cargarVarios } = await import('./modelos.js?v=1.2.0');
   await cargarVarios(['j-rey']);
   vineta = 0;
   ver('p-historia');
@@ -138,13 +140,14 @@ async function aventura(m = null) {
   ver('p-mapa');
   Mapa.abrir(mundoSel, aspecto());
   pintarMapa();
-  Mapa.conquistar((d, frase) => decir(`${NOMBRE_RUNA[d]} dice: ${frase.replace('¿Ves? ', '')}`)).then(() => ajustar());
+  Mapa.conquistar().then(() => ajustar());
 }
 function pintarMapa() {
   const M = MUNDOS[mundoSel - 1];
   $('#criba-patrones').innerHTML = DIVISORES.map((d) => `<button type="button" data-d="${d}" aria-label="Ver el patrón del ${d}">${runa(d)}</button>`).join('');
   $('#criba-mundos').innerHTML = MUNDOS.map((x) => `<button type="button" data-m="${x.id}" aria-pressed="${x.id === mundoSel}" ${Pr.mundoAbierto(x.id) ? '' : 'disabled'} aria-label="${x.nombre}">${Pr.mundoAbierto(x.id) ? x.id : ICONOS.candado}</button>`).join('');
-  $('#criba-mundo').innerHTML = `<h3>${M.nombre}</h3><p>${M.divisores.map((d) => runa(d)).join('')}<span>${M.id === 4 ? 'varias a la vez' : M.id === 6 ? 'todo mezclado' : M.id === 5 ? 'suma de cifras' : 'última cifra'}</span>${M.repaso ? `<span class="repaso">+ repaso ${M.repaso.map((d) => runa(d)).join('')}</span>` : ''}</p>`;
+  const cifras = M.cifras.flat(), menos = Math.min(...cifras), mas = Math.max(...cifras);
+  $('#criba-mundo').innerHTML = `<h3>${M.nombre}</h3><p>${DIVISORES.map((d) => runa(d)).join('')}<span>números de ${menos === mas ? menos : `${menos} a ${mas}`} cifras</span></p>`;
   $('#criba-etapas').innerHTML = [1, 2, 3, 4].map((e) => {
     const n = Pr.estrellasDe(mundoSel, e);
     return `<button type="button" data-e="${e}" class="${e === 4 ? 'jefe' : ''}" ${Pr.etapaAbierta(mundoSel, e) ? '' : 'disabled'}><b>${e === 4 ? 'Jefe' : e}</b><span class="estrellas">${[1, 2, 3].map((k) => ICONOS.estrella.replace('class="ico"', `class="ico ${k <= n ? 'si' : ''}"`)).join('')}</span></button>`;
@@ -164,12 +167,11 @@ async function jugarAventura(m, e) {
   await mundo(M.clave);
   ultima = () => jugarAventura(m, e);
   musica(M.clave);
-  empezar({ modo: 'aventura', mundo: m, etapa: e, jefe: e === 4, cfg: configEtapa(m, e), total: e === 4 ? 0 : [7, 8, 9][e - 1], vidas: e === 4 ? 5 : 4, nombreModo: nombre });
+  empezar({ modo: 'aventura', mundo: m, etapa: e, jefe: e === 4, cfg: configEtapa(m, e), total: e === 4 ? 0 : [5, 5, 6][e - 1], vidas: e === 4 ? 5 : 4, nombreModo: nombre });
 }
 function empezar(op) {
   Gr.terminarPizarra(); Gr.terminarClase();
   ver('p-juego');
-  $('#pulso').classList.toggle('visible', op.modo === 'ritmo');
   J.empezar({ vozActiva: vozActiva(), camJefe: !tactil() && P.opciones.camJefe, ...op });
   ajustar();
 }
@@ -185,7 +187,7 @@ const runasChips = () => grupo('Runas', chips('div', DIVISORES, sel.divisores, (
 let configActual = null;
 function configurar(modo) {
   configActual = modo;
-  const titulos = { crono: 'Contrarreloj', subita: 'Muerte súbita', practica: 'Práctica', codigo: 'Código del profe', pizarra: 'Pizarra', clase: 'Clase con la mano', ritmo: 'Ritmo de restos', experto: '¿Cuánto sobra?' };
+  const titulos = { crono: 'Contrarreloj', subita: 'Muerte súbita', practica: 'Práctica', codigo: 'Código del profe', pizarra: 'Pizarra', clase: 'Clase con la mano', experto: '¿Cuánto sobra?' };
   let c = `<h2 class="h-panel">${titulos[modo]}</h2>`;
   if (modo === 'crono') c += grupo('Tiempo', uno('min', [1, 2, 3], sel.minutos, (v) => `${v} min`)) + runasChips();
   if (modo === 'subita') c += '<p class="nota">Un fallo y se acaba. Cada vez hay menos tiempo.</p>' + runasChips();
@@ -210,7 +212,6 @@ function configurar(modo) {
     + grupo('Cifras (como mucho)', uno('cmax', [2, 3, 4], Math.min(4, sel.cifrasMax), (v) => v))
     + grupo('Cuenta atrás', uno('seg', [3, 5, 8, 12], sel.segundos, (v) => `${v} s`))
     + grupo('Marcador de equipos', uno('eq', [0, 2, 3, 4], sel.equipos, (v) => v || 'No'));
-  if (modo === 'ritmo') c += '<p class="nota">Los números llegan al compás. Si respondes en el tiempo, puntos extra. Lo que más cuenta es acertar.</p>' + runasChips();
   if (modo === 'experto') c += '<p class="nota">Sin dividir: ¿cuánto sobra? Usa el criterio de cada runa.</p>' + runasChips();
   c += `<div class="fila-botones"><button type="button" class="btn btn-gris" data-ir="${['crono', 'subita', 'practica'].includes(modo) ? 'menu' : 'mas'}">Volver</button>${modo === 'pizarra' && !Gr.pizarraPosible() ? '' : '<button type="button" class="btn btn-oro" data-accion="jugar">Empezar</button>'}</div>`;
   $('#config').innerHTML = c;
@@ -282,9 +283,6 @@ async function jugarModo(modo) {
     await mundo('ciudadela'); musica('ciudadela'); ultima = repetir;
     const cfg = configLibre(d);
     empezar({ modo, cfg, semilla: d.semilla + 5000, total: 20, vidas: 0, nombreModo: `Reto ${texto.toUpperCase()}` });
-  } else if (modo === 'ritmo') {
-    await mundo('prados'); musica('ritmo'); ultima = repetir;
-    empezar({ modo, cfg: libre(['sino'], { trampas: 1 }), total: 30, vidas: 3, nombreModo: 'Ritmo de restos' });
   } else if (modo === 'experto') {
     await mundo('muelle'); musica('muelle'); ultima = repetir;
     empezar({ modo, cfg: libre(['sino']), total: 20, vidas: 3, nombreModo: '¿Cuánto sobra?' });
@@ -323,7 +321,7 @@ J.alFin((r) => {
   if (op.modo === 'aventura' && r.victoria) {
     primeraRey = Pr.ganarEtapa(op.mundo, op.etapa, r.estrellas) && op.mundo === 6 && op.etapa === 4;
   }
-  const tabla = { crono: 'crono', subita: 'subita', dia: 'dia', codigo: 'reto', ritmo: 'ritmo', experto: 'experto' }[op.modo];
+  const tabla = { crono: 'crono', subita: 'subita', dia: 'dia', codigo: 'reto', experto: 'experto' }[op.modo];
   if (tabla) posicion = Pr.anotarRanking(tabla, r.puntos, op.modo === 'crono' ? `${op.duracion / 60} min` : op.modo === 'codigo' ? op.nombreModo.slice(5) : op.modo === 'dia' ? op.fecha : `${informe.aciertos} aciertos`);
   Pr.guardar();
   ultimoInforme = informe.texto(r.puntos);
@@ -419,7 +417,7 @@ Es.ponerAlFuego(() => sfx.fuego());
 // ---------- tienda ----------
 let tipoTienda = 'gorro';
 function tienda() {
-  Es.vista('menu');
+  Es.vista('tienda');
   const items = Pr.TIENDA[tipoTienda];
   $('#tienda').innerHTML = `<h2 class="h-panel">Tienda de Cero</h2><p class="gemas-total">${ICONOS.gema} ${P.gemas}</p>
     <div class="pestanas">${[['gorro', 'Gorros'], ['color', 'Colores'], ['estela', 'Estelas']].map(([k, n]) => `<button type="button" data-pest="${k}" aria-pressed="${k === tipoTienda}">${n}</button>`).join('')}</div>
@@ -488,7 +486,7 @@ function logros() {
 }
 let tablaSel = 'crono';
 function ranking() {
-  const TABLAS = [['crono', 'Contrarreloj'], ['subita', 'Súbita'], ['dia', 'Del día'], ['reto', 'Códigos'], ['ritmo', 'Ritmo'], ['experto', 'Restos']];
+  const TABLAS = [['crono', 'Contrarreloj'], ['subita', 'Súbita'], ['dia', 'Del día'], ['reto', 'Códigos'], ['experto', 'Restos']];
   const l = (P.ranking[tablaSel] || []).slice(0, 8);
   $('#ranking').innerHTML = `<h2 class="h-panel">Ranking de este aparato</h2>
     <div class="pestanas">${TABLAS.map(([k, n]) => `<button type="button" data-tabla="${k}" aria-pressed="${k === tablaSel}">${n}</button>`).join('')}</div>
@@ -515,7 +513,7 @@ function opciones() {
     ${son ? `${deslizador('musica', 'Música')}${deslizador('efectos', 'Efectos')}${deslizador('voz', 'Voz')}
     <div class="ajuste"><span>Qué voz</span><div class="segmentos"><button type="button" data-motor="piper" aria-pressed="${motor === 'piper'}">Piper</button><button type="button" data-motor="web" aria-pressed="${motor === 'web'}">Navegador</button><button type="button" data-motor="probar">Probar</button></div><div class="voz-nota" id="voz-nota"><span data-v="piper">Voz de mujer, la de los otros juegos. Descarga unos 80 MB la primera vez.</span><span data-v="cargando">Cargando la voz…</span><span data-v="web">La voz del dispositivo. No descarga nada.</span><span data-v="sinvoz">No hay voz en español en este navegador. Se lee en silencio.</span></div></div>
     ` : ''}${jue ? `
-    ${seg('explicar', 'Explicar los fallos', [['no', 'No'], ['practica', 'Práctica'], ['siempre', 'Siempre']])}
+    ${seg('explicar', 'Explicar los fallos', [['no', 'No'], ['practica', 'En Práctica'], ['siempre', 'Siempre']])}
     ${interruptor('vozExplica', 'Explicación animada', 'Con voz y paso a paso (si no, solo texto)')}
     ${seg('calidad', 'Gráficos', [['auto', 'Auto'], ['baja', 'Ligeros'], ['alta', 'Bonitos']], '<small>Cambiarlos recarga la página.</small>')}
     ${interruptor('retro', 'Look retro', 'Pixelado de tele antigua (recarga)')}
@@ -579,13 +577,10 @@ function ir(a) {
   if (a === 'aventura') return aventura();
   if (['crono', 'subita', 'practica', 'codigo', 'pizarra', 'clase'].includes(a)) return configurar(a);
   if (a === 'dia') return jugarModo('dia');
-  if (a === 'ritmo') return configurar('ritmo');
   if (a === 'experto') return configurar('experto');
   if (a === 'mas') {
-    const ritmo = Pr.mundoAbierto(4), exp = Pr.expertoAbierto();
-    $('#p-mas [data-ir="ritmo"]').disabled = !ritmo;
+    const exp = Pr.expertoAbierto();
     $('#p-mas [data-ir="experto"]').disabled = !exp;
-    $('#mas-ritmo').textContent = ritmo ? 'Lanza al compás de la música' : 'Se abre al llegar al mundo 4';
     $('#mas-experto').textContent = exp ? 'Modo experto: adivina el resto' : `Se abre con 8 Restitos (tienes ${Pr.especiesConseguidas()})`;
     $('#mas-pizarra').textContent = Gr.pizarraPosible() ? 'A la vez, en la pantalla grande' : 'Solo en pantalla grande y horizontal';
     return ver('p-mas');
@@ -618,6 +613,9 @@ $('#barra').addEventListener('click', (e) => {
   else if (e.detail === 0) J.entrada(b.dataset.a); // activado con el teclado
 });
 $('#b-terminar').addEventListener('click', () => J.entrada('terminar'));
+// El poder responde al tocar (sin esperar al clic); con teclado llega como clic.
+$('#b-poder').addEventListener('pointerdown', (e) => { e.preventDefault(); J.entrada('poder'); });
+$('#b-poder').addEventListener('click', (e) => { if (e.detail === 0) J.entrada('poder'); });
 function pausa(si) {
   if (si && (!J.J.activo || Ex.abierta())) return;
   J.pausar(si);
@@ -663,7 +661,7 @@ function mando() {
     if (nuevo(0)) falsa('Enter'); if (nuevo(14)) falsa('ArrowLeft'); if (nuevo(15)) falsa('ArrowRight');
   } else if (pantalla === 'p-juego' && !$('#pausa').classList.contains('activa')) {
     if (nuevo(2)) J.tecla('2'); if (nuevo(3)) J.tecla('3'); if (nuevo(1)) J.tecla('5'); if (nuevo(5)) J.tecla('0');
-    if (nuevo(4)) J.tecla('n'); if (nuevo(7)) J.tecla('enter');
+    if (nuevo(4)) J.tecla('n'); if (nuevo(7)) J.tecla('enter'); if (nuevo(6)) J.tecla('p');
     const botones = J.accionesMando();
     if (botones.length) {
       if (nuevo(14) || nuevo(15)) { foco = (foco + (nuevo(15) ? 1 : -1) + botones.length) % botones.length; botones[foco].focus(); }
@@ -701,10 +699,6 @@ async function arrancar() {
     mando();
     tMar += real;
     if (tMar > 0.5) { tMar = 0; medirMargenes(); }
-    if (pantalla === 'p-juego' && J.J.modo === 'ritmo') {
-      const g = rejilla(), i = $('#pulso i');
-      if (g) { const f = g.pos - Math.floor(g.pos); i.style.opacity = (1 - f) * 0.9 + 0.1; i.style.transform = `scale(${1.15 - f * 0.5})`; }
-    }
     if (verFps) {
       tMed += real;
       if (tMed > 0.5) { tMed = 0; const s = Es.estadisticas(); $('#medidor').textContent = `${s.fps} fps · ${s.llamadas} llamadas · ${(s.triangulos / 1000).toFixed(0)}k tri · ${innerWidth}×${innerHeight} dpr ${devicePixelRatio} · ${calidad()}`; }

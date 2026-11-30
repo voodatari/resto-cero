@@ -1,4 +1,4 @@
-# Resto Cero (v1.1)
+# Resto Cero (v1.2)
 
 ### ▶️ [Jugar ahora: voodatari.github.io/resto-cero](https://voodatari.github.io/resto-cero/)
 
@@ -18,19 +18,21 @@ Los Restitos llegan con un número. Lanza la runa que corresponda antes de que l
 | `N` | No / Ninguna |
 | `Espacio` / `Intro` | ¡Lanzar! |
 | `1`-`4` | opciones (en la suma mágica, cada cifra en orden) |
+| `P` | usar el poder |
 | `Esc` | pausa |
 | flechas | pasos de la explicación |
 
-En táctil se usan los botones. También vale un mando (X = ÷2, Y = ÷3, B = ÷5, RB = ÷10, LB = No, RT = lanzar, Start = pausa).
+En táctil se usan los botones. También vale un mando (X = ÷2, Y = ÷3, B = ÷5, RB = ÷10, LB = No, RT = lanzar, LT = poder, Start = pausa).
 
-- **Aventura:** 6 mundos con 3 etapas cortas y jefe; cada mundo mezcla su criterio nuevo con repaso de los anteriores. El mapa es **la Criba**, una tabla del 1 al 100 que se va iluminando.
+- **Aventura:** 6 mundos con 3 etapas cortas y un jefe gigante. Se preguntan los cuatro criterios desde el principio; según avanzas hay más cifras y más prisa. El mapa es **la Criba**, una tabla del 1 al 100 que se va iluminando.
+- **Poder:** 5 aciertos seguidos dan uno (hasta 3). Toca el rayo para barrer a los enemigos y saltar la pregunta.
 - **Contrarreloj, Muerte súbita, Práctica, Reto del día** y **Código del profe** (todos juegan lo mismo).
-- **Pizarra 2-4 jugadores**, **Clase con la mano**, **Ritmo de restos** y **¿Cuánto sobra?**
+- **Pizarra 2-4 jugadores**, **Clase con la mano** y **¿Cuánto sobra?**
 - **Tienda, Restidex, logros, ranking** del aparato e **informe para el profe** que se copia al terminar.
 
 ## Música
 
-El juego trae una música provisional. Para poner la propia (una pista de Pixabay por mundo, menú, jefe y final):
+El juego trae una pista de Pixabay por mundo, menú, jefe y final. Para volver a bajarlas o cambiarlas:
 
 1. Descarga o clona este repositorio y haz doble clic en [`descargar-musica.bat`](descargar-musica.bat) (Windows).
 2. Los MP3 quedan en la carpeta `music/` que está junto al `.bat`. Si Pixabay no deja bajarlos solos, se abre cada página: pulsa «Download» y el script recoge el archivo.
@@ -38,7 +40,7 @@ El juego trae una música provisional. Para poner la propia (una pista de Pixaba
 
 ## Para el profe
 
-- Al fallar, el juego explica ese error concreto (voz Piper o la del navegador, o solo texto).
+- En **Práctica**, al fallar, el juego explica ese error concreto (voz Piper o la del navegador, o solo texto). En Opciones se puede activar en todas las partidas.
 - En el 3 se usa la tabla del 3 hasta 30; las sumas de cifras nunca pasan de 30.
 - Práctica → «Crear código para la clase» da un código corto que los alumnos escriben en «Más modos → Código del profe».
 

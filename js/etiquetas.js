@@ -1,9 +1,9 @@
 // Resto Cero · Textos sobre los Restitos. Son HTML (no sprites 3D): nítidos, del mismo tamaño siempre y colocados
 // una vez por fotograma, después de dibujar, con la cámara de ese fotograma. Cada cifra es un elemento propio.
-import * as Es from './escena.js?v=1.1.0';
-import { sfx } from './audio.js?v=1.1.0';
-import { formatear, sumaCifras, TABLA_3 } from './preguntas.js?v=1.1.0';
-import { runa } from './iconos.js?v=1.1.0';
+import * as Es from './escena.js?v=1.2.0';
+import { sfx } from './audio.js?v=1.2.0';
+import { formatear, sumaCifras, TABLA_3 } from './preguntas.js?v=1.2.0';
+import { runa } from './iconos.js?v=1.2.0';
 
 const cont = () => document.getElementById('etiquetas');
 const mapa = new Map();
@@ -79,6 +79,17 @@ function medidas(o) {
 }
 // Posibles sitios junto al monstruo, del mejor al peor.
 function colocar(o, r, obstaculos, W, arriba, abajo) {
+  // El cartel del jefe va siempre ENCIMA de él, para que se vean los golpes en el cuerpo. Si arriba falta sitio se
+  // encoge, y como mucho roza lo alto de la cabeza.
+  if (o.datos.pecho) {
+    const roce = (r.b - r.t) * 0.12;
+    let k = ESCALAS[ESCALAS.length - 1];
+    for (const e of ESCALAS) if (o.h * e + o.eh <= r.t + roce - arriba) { k = e; break; }
+    const w = Math.max(o.w * k, o.ew), h = o.h * k + o.eh;
+    const x = Math.min(W - w - 4, Math.max(4, (r.l + r.r) / 2 - w / 2));
+    const y = Math.max(arriba, r.t - h - 8);
+    return { l: x, r: x + w, t: y, b: y + h, k, lado: 'arriba' };
+  }
   const hueco = o.datos.objetivo ? 15 : o.datos.clase === 'de-resto' ? 16 : 8;
   const cy = r.t + (r.b - r.t) * 0.45;
   const preferido = o.datos.prefiere || (o.lado === 'izq' || o.lado === 'der' ? o.lado : (r.l + r.r) / 2 > W * 0.5 && innerWidth < innerHeight ? 'izq' : 'der');
@@ -125,7 +136,9 @@ export function dibujar(real) {
     limiteSup = hud && hud.offsetParent ? hud.getBoundingClientRect().bottom + 4 : 4;
     limiteInf = barra && barra.offsetParent ? barra.getBoundingClientRect().top - 4 : innerHeight;
   }
-  const cand = [], siluetas = [];
+  const cand = [], siluetas = [], botones = [];
+  const poder = document.getElementById('b-poder');
+  if (poder && poder.offsetParent) { const c = poder.getBoundingClientRect(); botones.push({ l: c.left, r: c.right, t: c.top, b: c.bottom }); }
   for (const id of Es.E.actores.keys()) {
     const m = Es.actor(id);
     if (m.estado !== 'vivo' && m.estado !== 'resto') continue;
@@ -147,7 +160,9 @@ export function dibujar(real) {
   for (const c of cand) {
     const o = c.o, r = c.r;
     if (!o.w) continue;
-    const sitio = colocar(o, r, [...siluetas, ...puestas], W, limiteSup, limiteInf);
+    // el cartelito del Restito hijo puede ponerse delante del jefe gigante (que en ese momento no pregunta)
+    const estorban = c.id === 'jefe' ? siluetas : siluetas.filter((q) => q.id !== 'jefe' || c.id === q.id);
+    const sitio = colocar(o, r, [...estorban, ...botones, ...puestas], W, limiteSup, limiteInf);
     if (!sitio) { o.el.style.opacity = '0'; continue; }
     puestas.push({ l: sitio.l, r: sitio.r, t: sitio.t, b: sitio.b });
     const ancho = o.w * sitio.k, left = sitio.l + (sitio.r - sitio.l - ancho) / 2, top = sitio.t;
@@ -159,7 +174,7 @@ export function dibujar(real) {
     // el suavizado nunca puede hacer pasar el cartel por encima de un monstruo: si lo haría, salta al sitio
     const vx = o.x - (sitio.r - sitio.l - ancho) / 2;
     const paso = { l: vx, r: vx + (sitio.r - sitio.l), t: o.y, b: o.y + (sitio.b - sitio.t) };
-    if (siluetas.some((q) => toca(paso, q, 0))) { o.x = left; o.y = top; }
+    if (!o.datos.pecho && estorban.some((q) => toca(paso, q, 0))) { o.x = left; o.y = top; }
     o.el.style.transform = `translate3d(${o.x.toFixed(1)}px, ${o.y.toFixed(1)}px, 0)`;
     o.el.style.opacity = '';
     o.el.style.zIndex = o.datos.objetivo ? 3 : 1;
@@ -190,13 +205,6 @@ export async function demostrar(id, d, n, espera) {
     recolocar();
     await espera(0.34);
     u.classList.add(si ? 'bien' : 'mal');
-    // ÷2: a la cifra par le sale su gemela; ÷5: cinco dedos se cierran en un puño.
-    if (si && d === 2) { u.insertAdjacentHTML('beforeend', `<i class="gemela">${u.textContent}</i>`); o.extra.innerHTML = `<span class="chip bien">par</span>`; }
-    else if (d === 2) o.extra.innerHTML = `<span class="chip mal">impar</span>`;
-    else if (d === 10 && si) u.classList.add('anillo');
-    else if (d === 5 && si) o.extra.innerHTML = `<span class="mano">${'<i></i>'.repeat(5)}<b></b></span><span class="chip bien puno">0 o 5</span>`;
-    else if (d === 5 || d === 10) o.extra.innerHTML = `<span class="chip mal">${d === 5 ? 'ni 0 ni 5' : 'no es 0'}</span>`;
-    recolocar();
     await espera(0.34);
     lupa.remove();
   } else {
@@ -222,47 +230,12 @@ export async function demostrar(id, d, n, espera) {
 }
 export function marcar(id, clase) { const o = mapa.get(id); if (o) { o.el.classList.add(clase); } }
 
-// El número partido en d trozos iguales (y, si sobra, el resto): fichas HTML que salen en abanico.
-export function trozos(pos, d, cociente, resto, color) {
-  if (!pos) return;
-  const capa = document.getElementById('efectos');
-  const g = document.createElement('div');
-  g.className = 'trozos';
-  const W = innerWidth, H = innerHeight;
-  const radio = Math.min(W, H) * (d === 10 ? 0.19 : 0.14);
-  const cx = Math.min(W - radio - 40, Math.max(radio + 40, pos.x));
-  const cy = Math.min(H * 0.66, Math.max(H * 0.28, pos.y));
-  const q = formatear(cociente);
-  const largo = q.length >= 3;
-  for (let i = 0; i < d; i++) {
-    const a = -Math.PI / 2 + (i / d) * Math.PI * 2 + (d === 2 ? Math.PI / 2 : 0);
-    const f = document.createElement('i');
-    f.className = 'trozo';
-    f.style.setProperty('--x', `${(Math.cos(a) * radio).toFixed(0)}px`);
-    f.style.setProperty('--y', `${(Math.sin(a) * radio * 0.72).toFixed(0)}px`);
-    f.style.background = color;
-    f.textContent = largo && i > 0 ? '' : q;
-    if (largo && i === 0) f.classList.add('ancho');
-    g.appendChild(f);
-  }
-  const centro = document.createElement('b');
-  centro.className = 'trozos-centro ' + (resto ? 'mal' : 'bien');
-  centro.innerHTML = resto ? `sobra ${resto}` : `${d} × ${q}<small>resto 0</small>`;
-  g.appendChild(centro);
-  g.style.left = `${cx}px`; g.style.top = `${cy}px`;
-  capa.appendChild(g);
-  setTimeout(() => g.remove(), 1500);
-}
-
-export function flotante(pos, html, clase = '') {
-  if (!pos) return;
-  const capa = document.getElementById('efectos');
-  const e = document.createElement('div');
-  e.className = 'flotante ' + clase;
-  e.innerHTML = html;
-  e.style.left = `${Math.min(innerWidth - 70, Math.max(70, pos.x))}px`;
-  e.style.top = `${Math.max(80, pos.y)}px`;
-  capa.appendChild(e);
-  e.addEventListener('animationend', () => e.remove());
+// La cuenta del reparto escrita dentro del cartel (para los jefes, sin nada que los tape).
+export function cuenta(id, d, n) {
+  const o = mapa.get(id);
+  if (!o) return;
+  const r = n % d;
+  o.extra.innerHTML = `<span class="chip ${r ? 'mal' : 'bien'}">${d} × ${formatear(Math.floor(n / d))}${r ? ` + ${r}` : ''}</span>`;
+  recolocar();
 }
 export function pildoraRuna(d) { return runa(d); }

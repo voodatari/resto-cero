@@ -159,7 +159,7 @@ html.horizontal .pantalla > .criba-panel { align-self: stretch; justify-content:
 .criba-etapas .estrellas { display: flex; gap: .05rem; font-size: .9rem; }
 .criba-etapas .ico { color: rgba(255, 255, 255, .3); }
 .criba-etapas .ico.si { color: var(--oro); }
-.criba-info { min-height: 3.9em; display: flex; align-items: center; justify-content: center; gap: .35rem; text-align: center; font-size: 1rem; line-height: 1.3; flex-wrap: wrap; }
+.criba-info { min-height: 2.2em; display: flex; align-items: center; justify-content: center; gap: .35rem; text-align: center; font-size: 1rem; line-height: 1.3; flex-wrap: wrap; }
 .criba-info .ico-runa { width: 2rem; height: 2rem; }
 .criba-info > span { flex: 1; }
 
@@ -214,14 +214,15 @@ html.vertical .res-cuerpo { grid-template-columns: 1fr; gap: .5rem; }
 html.horizontal #p-tienda { justify-content: flex-end; }
 html.vertical #p-tienda { align-items: flex-end; }
 html.horizontal #p-tienda > .panel { width: 27rem; }
-html.vertical #p-tienda > .panel { max-height: 74%; }
-.tienda-lista { display: grid; grid-template-columns: repeat(2, 1fr); gap: .4rem; }
-html.vertical .tienda-lista { grid-template-columns: repeat(3, 1fr); }
-html.vertical .articulo { min-height: 3.5rem; font-size: .85rem; padding: .2rem; }
+html.vertical #p-tienda > .panel { max-height: 62%; }
+/* siempre las mismas filas (las de la categoría más larga): el panel no cambia de tamaño al cambiar de pestaña */
+.tienda-lista { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(4, 4.8rem); gap: .4rem; }
+html.vertical .tienda-lista { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(3, 4.4rem); }
+html.vertical .articulo { min-height: 0; font-size: .85rem; padding: .2rem; }
 html.vertical .pantalla > .panel { gap: .5rem; padding: .8rem; }
 html.vertical #p-tienda .h-panel { font-size: 1.5rem; }
 html.vertical #p-tienda .nota { display: none; }
-.articulo { background: var(--noche-2); border: .18rem solid transparent; border-radius: .9rem; padding: .35rem; display: flex; flex-direction: column; align-items: center; gap: .15rem; font-size: .95rem; line-height: 1.15; min-height: 4.2rem; justify-content: center; }
+.articulo { background: var(--noche-2); border: .18rem solid transparent; border-radius: .9rem; padding: .35rem; display: flex; flex-direction: column; align-items: center; gap: .15rem; font-size: .95rem; line-height: 1.15; min-height: 4.2rem; justify-content: center; min-height: 0; overflow: hidden; }
 .articulo.puesto { border-color: var(--oro); }
 .articulo i { width: 1.6rem; height: 1.6rem; border-radius: 50%; border: .14rem solid #fff; }
 .articulo small { color: var(--oro); font-weight: 700; }
@@ -289,7 +290,9 @@ html.bajo .btn-mini { min-height: 2.5rem; }
 html.bajo .h-panel { font-size: 1.5rem; }
 html.bajo .historia-dibujo { height: 10rem; }
 html.bajo #p-tienda > .panel { width: 24rem; }
-html.bajo .articulo { min-height: 2.8rem; }
+html.bajo .articulo { min-height: 0; font-size: .8rem; gap: 0; }
+html.bajo .articulo i { width: 1rem; height: 1rem; }
+html.bajo .tienda-lista { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(3, 3.6rem); }
 html.bajo .ajuste { padding: .35rem .6rem; }
 html.bajo .pantalla > .panel-menu { width: min(40rem, 100%); }
 html.bajo .panel-menu .rejilla-2 { grid-template-columns: repeat(4, 1fr); }
@@ -300,5 +303,3 @@ html.bajo .panel-menu [data-ir="mas"], html.bajo .panel-menu [data-ir="aventura"
 html.bajo .panel-menu .campo-nombre input { padding: .15rem .6rem; }
 
 .criba-mundo p { flex-wrap: wrap; min-height: 4.2rem; align-content: center; }
-.criba-mundo .repaso { display: inline-flex; align-items: center; gap: .2rem; font-size: .9rem; }
-.criba-mundo .repaso .ico-runa { width: 1.4rem; height: 1.4rem; }

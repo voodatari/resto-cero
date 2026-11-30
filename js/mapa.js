@@ -1,21 +1,14 @@
 // Resto Cero · La Criba: el mapa de la Aventura es una tabla del 1 al 100 gigante y viva sobre un mar de nubes.
 // Cada etapa superada conquista las baldosas de los múltiplos de su criterio (tres tramos: 1-30, 31-70 y 71-100).
-import * as Es from './escena.js?v=1.1.0';
-import { THREE, mergeGeometries, liberarCopia } from './modelos.js?v=1.1.0';
-import * as Pr from './progreso.js?v=1.1.0';
-import { sfx } from './audio.js?v=1.1.0';
-import { runa, COLOR } from './iconos.js?v=1.1.0';
-import { NOMBRE_RUNA } from './guiones.js?v=1.1.0';
+import * as Es from './escena.js?v=1.2.0';
+import { THREE, mergeGeometries, liberarCopia } from './modelos.js?v=1.2.0';
+import * as Pr from './progreso.js?v=1.2.0';
+import { sfx } from './audio.js?v=1.2.0';
+import { runa, COLOR } from './iconos.js?v=1.2.0';
 
 export const MUNDO_RUNA = { 1: 2, 2: 10, 3: 5, 5: 3 };
 const FILAS_ETAPA = [0, 3, 7, 10];
 const CASAS = [12, 19, 45, 57, 73, 96]; // baldosa de cada mundo (el jefe vive en una baldosa elevada)
-const COMENTARIOS = {
-  2: '¿Ves? Todas mis columnas terminan en 0, 2, 4, 6 u 8.',
-  10: '¿Ves? Toda mi columna termina en 0.',
-  5: '¿Ves? Mis dos columnas terminan en 0 o en 5.',
-  3: '¿Ves? Mis baldosas dibujan diagonales: para el 3 no basta mirar la última cifra.',
-};
 const PASO = 1.12;
 const posTile = (n) => [((n - 1) % 10 - 4.5) * PASO, (Math.floor((n - 1) / 10) - 4.5) * PASO];
 
@@ -144,6 +137,8 @@ function encuadrar() {
       cam.updateProjectionMatrix();
     } else dist *= 0.35 + f * 0.65;
   }
+  // la niebla va con la distancia: en pantallas estrechas la cámara se aleja y antes borraba el tablero
+  M.escena.fog.near = dist + 6; M.escena.fog.far = dist + 52;
   M.sucio = true;
 }
 function colocarNumeros() {
@@ -212,7 +207,7 @@ export async function verPatron(d) {
   const info = document.getElementById('criba-info');
   document.querySelectorAll('#criba-patrones button').forEach((b) => b.classList.toggle('activo', Number(b.dataset.d) === M.ver));
   if (!M.ver) { info.innerHTML = ''; return; }
-  info.innerHTML = `${runa(d)} <span>${COMENTARIOS[d].replace('¿Ves? ', '')}</span>`;
+  info.innerHTML = '';
   for (let n = d; n <= 100; n += d) {
     if (!M || mi !== M.ficha || M.ver !== d) return;
     M.pulso[n - 1] = 1; sfx.baldosa((n - 1) % 10);
@@ -220,8 +215,8 @@ export async function verPatron(d) {
   }
 }
 
-// Enciende las baldosas recién conquistadas (cada una con su nota). Devuelve los criterios estrenados.
-export async function conquistar(alEstrenar) {
+// Enciende las baldosas recién conquistadas (cada una con su nota).
+export async function conquistar() {
   const mi = ++M.ficha;
   for (const d of [2, 10, 5, 3]) {
     const ahora = tramos(d), antes = Pr.P.criba[d] || 0;
@@ -243,11 +238,6 @@ export async function conquistar(alEstrenar) {
       await new Promise((ok) => setTimeout(ok, d === 2 ? 70 : d === 10 ? 220 : 110));
     }
     M.mostrado[d] = ahora; M.sucio = true;
-    if (!Pr.P.guardianVisto[d]) {
-      Pr.P.guardianVisto[d] = true; Pr.guardar();
-      document.getElementById('criba-info').innerHTML = `${runa(d)} <span><b>${NOMBRE_RUNA[d]}:</b> ${COMENTARIOS[d]}</span>`;
-      if (alEstrenar) alEstrenar(d, COMENTARIOS[d]);
-    }
   }
   if ([2, 3, 5, 10].every((d) => tramos(d) === 3)) Pr.darLogro('criba');
 }

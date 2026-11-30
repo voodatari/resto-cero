@@ -1,12 +1,11 @@
-// Resto Cero · Reproductor de explicaciones. El Guardián de la runa aparece en la escena y la demostración se hace con
-// HTML (cifras, lupa, caldero, trozos). La versión de solo texto usa exactamente los mismos textos (guiones.js).
-import { formatear, sumaCifras, TABLA_3 } from './preguntas.js?v=1.1.0';
-import { NOMBRE_RUNA, REGLAS } from './guiones.js?v=1.1.0';
-import { cifrasHtml } from './etiquetas.js?v=1.1.0';
-import { runa, ICONOS, COLOR } from './iconos.js?v=1.1.0';
-import * as Es from './escena.js?v=1.1.0';
-import { sfx, atenuar } from './audio.js?v=1.1.0';
-import { sinScroll } from './ajuste.js?v=1.1.0';
+// Resto Cero · Reproductor de explicaciones. La demostración se hace con HTML (cifras, lupa, caldero, trozos).
+// La versión de solo texto usa exactamente los mismos textos (guiones.js).
+import { formatear, sumaCifras, TABLA_3 } from './preguntas.js?v=1.2.0';
+import { REGLAS } from './guiones.js?v=1.2.0';
+import { cifrasHtml } from './etiquetas.js?v=1.2.0';
+import { runa, ICONOS, COLOR } from './iconos.js?v=1.2.0';
+import { sfx, atenuar } from './audio.js?v=1.2.0';
+import { sinScroll } from './ajuste.js?v=1.2.0';
 
 const $ = (s) => document.querySelector(s);
 let S = null; // sesión abierta
@@ -77,7 +76,7 @@ function pintar(b, rapido) {
     else if (e === 'T3-acaba-369' || e === 'T3-no-acaba-369') { u.classList.add('mal'); }
     else if (e === 'T10-acaba-5') u.classList.add('mal');
   } else if (b.anim === 'relacion' || b.anim === 'runas' || b.anim === 'numero') u.classList.add('mira');
-  if (S.guardianD !== d && b.anim !== 'runas') { S.guardianD = d; Es.mostrarGuardian(d); S.nombre.innerHTML = `${runa(d, { texto: false })} ${NOMBRE_RUNA[d]}`; S.regla.textContent = REGLAS[d]; }
+  if (S.guardianD !== d && b.anim !== 'runas') { S.guardianD = d; S.nombre.innerHTML = `${runa(d, { texto: false })} Criterio del ${d}`; S.regla.textContent = REGLAS[d]; }
   // los números largos se encogen para caber
   const num = zona.querySelector('.ex-num');
   num.style.fontSize = '';
@@ -151,7 +150,6 @@ export function cerrar() {
   S = null;
   if (window.Voz) window.Voz.parar();
   atenuar(false);
-  Es.ocultarGuardian();
   $('#explica').classList.remove('activa');
   document.body.classList.remove('explicando');
   s.ok();
@@ -187,12 +185,11 @@ export function explicar(guion, { animada = true, voz = true, boton = '¡Entendi
     // La regla del libro se pone antes de ajustar, para que el tamaño ya cuente con ella.
     const d = guion.d || pasos[0].d;
     S.regla.textContent = REGLAS[d];
-    S.nombre.innerHTML = `${runa(d, { texto: false })} ${NOMBRE_RUNA[d]}`;
+    S.nombre.innerHTML = `${runa(d, { texto: false })} Criterio del ${d}`;
     caja.style.setProperty('--runa', COLOR[d]);
     sinScroll(caja);
     if (animada) reproducir(0);
     else {
-      Es.mostrarGuardian(d);
       if (voz && vozLista()) window.Voz.decir(pasos.map((b) => b.voz));
     }
   });

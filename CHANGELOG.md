@@ -1,5 +1,18 @@
 # Cambios de Resto Cero
 
+## v1.2.0 · 2026-11-30 · Más limpio, más rápido, con jefes gigantes y poder
+
+- **Aventura:** los cuatro criterios mezclados desde la primera etapa; etapas de 5, 5 y 6 preguntas y jefes de 4 escudos. Además de lo que ya subía (trampas, formatos, especiales), ahora crecen las cifras de mundo en mundo y la velocidad de etapa en etapa y de pregunta en pregunta. Los Restitos van un poco más rápidos de serie.
+- **Poder:** cinco aciertos seguidos dan uno (se acumulan hasta tres y en la Aventura se guardan). Barre a los enemigos y pasa la pregunta, o rompe un escudo del jefe. Botón del rayo, tecla `P` o gatillo izquierdo.
+- **Jefes mucho más grandes**, con la cámara baja para verlos junto a Cero.
+- **Menos carteles y más pequeños:** fuera las fichas del reparto, los puntos flotantes, los mensajes de ánimo y de logro durante la partida; en los jefes el número va encima.
+- **Explicaciones:** por defecto solo en Práctica (se cambia en Opciones). Ya no salen los Guardianes ni sus frases.
+- **Cámara:** todos los cambios de encuadre son suaves, también en el móvil.
+- **Dibujo:** el sombrero ya no se cruza con la cabeza (ni los demás gorros), sin plataforma bajo Cero, la Baba avanza de frente y las gaviotas son nuevas y aletean.
+- **Tienda:** Cero se ve entero por encima del panel, que ya no cambia de tamaño al cambiar de pestaña.
+- **Quitado** el modo «Ritmo de restos».
+- Arreglado el mapa de la Criba, que en el móvil se veía lavado.
+
 ## v1.1.0 · 2026-11-30 · Aventura más rápida y variada, carteles a un lado
 
 - **Aventura más ágil:** etapas de 7, 8 y 9 preguntas (antes 10, 12 y 14) y jefes de 6 escudos (antes 9).

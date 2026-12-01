@@ -62,7 +62,7 @@ html.sin-trans *, html.sin-trans *::before, html.sin-trans *::after { transition
 
 /* logo */
 .logo { font-size: min(5.2rem, 20vw); font-weight: 700; text-align: center; line-height: .95; letter-spacing: .01em; white-space: nowrap; }
-.logo .l1 { color: #fff; -webkit-text-stroke: .02em #1b2352; text-shadow: 0 .07em 0 #2a3576, 0 .12em .2em rgba(0, 0, 0, .35); margin-right: .24em; }
+.logo .l1 { color: #fff; -webkit-text-stroke: .04em #1b2352; paint-order: stroke fill; text-shadow: 0 .07em 0 #2a3576, 0 .12em .2em rgba(0, 0, 0, .35); margin-right: .24em; }
 .logo .l2 { color: var(--oro); text-shadow: 0 .07em 0 #a56a00, 0 .12em .2em rgba(0, 0, 0, .35); }
 .logo-o { display: inline-block; width: .56em; height: .66em; border: .15em solid var(--oro); border-radius: 50%; margin-left: .03em; vertical-align: -.02em; box-shadow: 0 .07em 0 #a56a00, inset 0 .04em 0 rgba(165, 106, 0, .8); animation: gira-o 3.2s ease-in-out infinite; }
 @keyframes gira-o { 0%, 70%, 100% { transform: scaleX(1); } 82% { transform: scaleX(.25); } 94% { transform: scaleX(1); } }

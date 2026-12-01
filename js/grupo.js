@@ -1,48 +1,50 @@
 // Resto Cero · Modos de grupo: «Pizarra» (2-4 jugadores a la vez) y «Clase con la mano» (sin dispositivos).
-import * as Es from './escena.js?v=1.2.2';
-import * as Et from './etiquetas.js?v=1.2.2';
-import * as Ex from './explicaciones.js?v=1.2.2';
-import { sfx } from './audio.js?v=1.2.2';
-import { Generador, configLibre, correctasDe, formatear, DIVISORES, azar } from './preguntas.js?v=1.2.2';
-import { guionCriterio, resumen } from './guiones.js?v=1.2.2';
-import { runa, COLOR, ICONOS } from './iconos.js?v=1.2.2';
-import { THREE, liberarCopia } from './modelos.js?v=1.2.2';
+import * as Es from './escena.js?v=1.2.3';
+import * as Et from './etiquetas.js?v=1.2.3';
+import * as Ex from './explicaciones.js?v=1.2.3';
+import { sfx } from './audio.js?v=1.2.3';
+import { Generador, configLibre, correctasDe, formatear, DIVISORES, azar } from './preguntas.js?v=1.2.3';
+import { guionCriterio, resumen } from './guiones.js?v=1.2.3';
+import { runa, COLOR, ICONOS } from './iconos.js?v=1.2.3';
+import { THREE, liberarCopia } from './modelos.js?v=1.2.3';
 
 const $ = (s) => document.querySelector(s);
 const COLORES = ['#e5484d', '#2f7de1', '#1e9e55', '#e5a50a'];
 let M = null, C = null;
 
 // ====================== PIZARRA ======================
+// Cada jugador tiene su propia pregunta y avanza a su ritmo: quien va más rápido (y acierta) hace más puntos.
+// La serie de números es la misma para todos (la pregunta k es igual para cada jugador), así es justo.
 export const pizarraPosible = () => innerWidth >= 1000 && innerWidth / innerHeight >= 1.3;
 const TECLAS = [['a', 's'], ['f', 'g'], ['j', 'k'], ['arrowleft', 'arrowright']];
+const limpio = (t) => String(t).replace(/[<>&]/g, '');
 
 export function empezarPizarra({ nombres, minutos, tipo, divisores }) {
   terminarPizarra(); // por si venía de otra partida
   const n = nombres.length;
   Es.quitarTodos(); Et.limpiar();
-  Es.escalaDibujo(0.6); // menos resolución para que vaya fluido con cuatro carriles
-  Es.vista('clase');
+  Es.escalaDibujo(0.6); // menos resolución para que vaya fluido con cuatro jugadores
   Es.E.heroe.grupo.visible = false;
-  const ancho = n === 2 ? 6.4 : n === 3 ? 5.4 : 4.4;
-  const x = (i) => (i - (n - 1) / 2) * ancho;
   const heroes = nombres.map((nom, i) => {
-    const h = Es.crearHeroe({ color: COLORES[i], gorro: 'sin' });
-    h.grupo.position.set(x(i) - 1.1, 0.1, -1.2); h.grupo.rotation.y = Math.PI - 0.5; h.grupo.scale.setScalar(0.85);
+    const h = Es.crearHeroe({ color: COLORES[i], gorro: 'sin', colorGorro: COLORES[i] });
     Es.E.escena.add(h.grupo);
     return h;
   });
   Es.E.heroesExtra = heroes;
   const cfg = configLibre({ divisores, cifrasMin: 2, cifrasMax: 4, tipos: [tipo], trampas: 2 });
   M = {
-    n, cfg, tipo, x, heroes, gen: new Generador(), quedan: minutos * 60, ronda: null, fin: false, t: 0, ficha: (M ? M.ficha : 0) + 1,
-    j: nombres.map((nom, i) => ({ nombre: nom, puntos: 0, resp: null, marcadas: new Set(), racha: 0, aciertos: 0, i })),
+    n, cfg, tipo, heroes, gen: new Generador(), serie: [], sitios: [], quedan: minutos * 60, empieza: 1.2, fin: false, ganador: -1, tPose: 0,
+    j: nombres.map((nom, i) => ({ nombre: nom, puntos: 0, racha: 0, aciertos: 0, fallos: 0, i, k: -1, q: null, mon: null, queda: 0, dura: 1, espera: 0, estado: 'listo', marcadas: new Set() })),
   };
+  const botones = (i) => (tipo === 'multi'
+    ? `<div class="pz-runas">${cfg.divisores.map((d) => `<button type="button" class="btn-runa r${d}" data-pz="runa:${i}:${d}" disabled>${runa(d)}</button>`).join('')}</div><button type="button" class="btn-resp ninguna" data-pz="ninguna:${i}" disabled>Ninguna</button><button type="button" class="btn-resp lanzar" data-pz="lanzar:${i}" disabled>¡Lanzar!</button>`
+    : `<button type="button" class="btn-runa r${cfg.divisores[0]}" data-pz="si:${i}" disabled>${runa(cfg.divisores[0])}</button><button type="button" class="btn-resp no" data-pz="no:${i}" disabled>No</button>`);
   const raiz = $('#p-pizarra');
-  raiz.innerHTML = `<div class="pz-arriba"><button type="button" class="btn-redondo" data-pz="salir" aria-label="Salir">${ICONOS.cerrar}</button><div class="panel pz-pregunta"><b id="pz-pregunta">¡Preparados!</b></div><div class="pz-reloj" id="pz-reloj"></div></div>
+  raiz.innerHTML = `<div class="pz-arriba"><button type="button" class="btn-redondo" data-pz="salir" aria-label="Salir">${ICONOS.cerrar}</button><div class="pz-reloj" id="pz-reloj"></div></div>
     <div class="pz-columnas" style="--n:${n}">${M.j.map((p, i) => `<div class="pz-col" style="--c:${COLORES[i]}">
-      <div class="pz-nombre"><span>${p.nombre.replace(/[<>&]/g, '')}</span><b id="pz-pts-${i}">0</b></div>
-      <div class="pz-estado" id="pz-est-${i}"></div>
-      <div class="pz-botones" id="pz-bot-${i}"></div>
+      <div class="pz-cab"><span>${limpio(p.nombre)}</span><b id="pz-pts-${i}">0</b></div>
+      <div class="pz-preg" id="pz-preg-${i}"><b class="pz-num" id="pz-num-${i}">&nbsp;</b><span class="pz-celda"><span class="pz-que" id="pz-que-${i}">¡Preparados!</span><span class="pz-estado" id="pz-est-${i}"></span></span><i class="pz-mecha"></i></div>
+      <div class="pz-botones ${tipo}" id="pz-bot-${i}">${botones(i)}</div>
     </div>`).join('')}</div>`;
   raiz.onpointerdown = (e) => {
     const b = e.target.closest('[data-pz]');
@@ -52,7 +54,10 @@ export function empezarPizarra({ nombres, minutos, tipo, divisores }) {
     if (a === 'salir') return alSalir && alSalir();
     responder(Number(i), a, v);
   };
-  siguienteRonda(M.ficha, 1.2);
+  reloj();
+  Es.margenes($('#p-pizarra .pz-arriba').getBoundingClientRect().bottom, innerHeight - $('#p-pizarra .pz-columnas').getBoundingClientRect().top);
+  Es.vista('pizarra', true);
+  recolocarPizarra();
   return M;
 }
 let alSalir = null, alAcabar = null;
@@ -60,129 +65,168 @@ export function avisos({ salir, fin }) { alSalir = salir; alAcabar = fin; }
 
 function reloj() { const s = Math.max(0, Math.ceil(M.quedan)); $('#pz-reloj').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
 
-function siguienteRonda(ficha, espera = 0.6) {
-  M.pendiente = { t: espera, f: () => {
-    if (!M || ficha !== M.ficha) return;
-    if (M.quedan <= 0) return acabar();
-    Es.quitarTodos(); Et.limpiar();
+// Cada jugador, de pie justo encima de su tarjeta, y su Restito al fondo, también en su columna.
+// La escala se calcula para que se vean enteros entre la barra de arriba y las tarjetas.
+const ALTO_HEROE = 3.9; // de los pies a la punta del sombrero (medido), a escala 1
+export function recolocarPizarra() {
+  if (!M || M.fin) return;
+  const arriba = $('#p-pizarra .pz-arriba').getBoundingClientRect().bottom;
+  [...document.querySelectorAll('#p-pizarra .pz-col')].forEach((c, i) => {
+    const r = c.getBoundingClientRect(), libre = r.top - arriba;
+    const pie = Es.sueloEn(r.left + r.width * 0.42, r.top - libre * 0.06);
+    const fondo = Es.sueloEn(r.left + r.width * 0.62, r.top - libre * 0.46);
+    const alto = (v, a) => { const p = Es.enPantallaObjetivo(v), q = Es.enPantallaObjetivo(v.clone().setY(a)); return { pie: p.y, px: p.y - q.y }; };
+    const h = M.heroes[i];
+    // el mago ocupa algo más de la mitad del hueco; su Restito, al fondo, se ve grande por encima de él
+    const mh = alto(pie, ALTO_HEROE);
+    h.grupo.position.copy(pie);
+    h.grupo.scale.setScalar(Math.min(1, (libre * 0.62) / mh.px));
+    h.grupo.rotation.y = Math.atan2(fondo.x - pie.x, fondo.z - pie.z);
+    const mm = alto(fondo, 1);
+    const altoMon = Math.max(1.2, Math.min(3.2, (libre * 0.4) / mm.px));
+    M.sitios[i] = { pie, fondo, altoMon };
+    const m = Es.actor(M.j[i].mon);
+    if (m) { m.fijo = fondo.clone(); m.mira = pie.clone(); }
+  });
+}
+
+function preguntaDe(k) {
+  while (M.serie.length <= k) {
     let q = M.gen.siguiente(M.cfg, M.tipo);
     if (!q) { M.gen.usados.clear(); q = M.gen.siguiente(M.cfg, M.tipo); }
-    const ids = M.j.map((p, i) => {
-      const id = `pz${i}`;
-      Es.nuevoMonstruo(id, { fijo: new THREE.Vector3(M.x(i) + 0.4, 0, -6), andando: false, alto: 2.4, modelo: Es.E.mundo.tema.monstruos[M.gen.indice % 4] });
-      return id;
-    });
-    const dura = q.tipo === 'multi' ? 14 : 10;
-    M.ronda = { q, ids, queda: dura, dura, primero: null, cerrada: false };
-    // el número es el mismo para todos: se enseña una vez, enorme, arriba
-    $('#pz-pregunta').innerHTML = `<span class="pz-num">${formatear(q.n)}</span><span class="pz-que">${q.tipo === 'multi' ? 'Marca todas las runas' : q.texto}</span>`;
-    M.j.forEach((p, i) => {
-      p.resp = null; p.marcadas.clear();
-      $(`#pz-est-${i}`).textContent = ''; $(`#pz-est-${i}`).className = 'pz-estado';
-      const b = $(`#pz-bot-${i}`);
-      if (q.tipo === 'multi') b.innerHTML = `<div class="pz-runas">${q.divisores.map((d) => `<button type="button" class="btn-runa r${d}" data-pz="runa:${i}:${d}">${runa(d)}</button>`).join('')}</div><button type="button" class="btn-resp ninguna" data-pz="ninguna:${i}">Ninguna</button><button type="button" class="btn-resp lanzar" data-pz="lanzar:${i}">¡Lanzar!</button>`;
-      else b.innerHTML = `<button type="button" class="btn-runa r${q.divisores[0]}" data-pz="si:${i}">${runa(q.divisores[0])}</button><button type="button" class="btn-resp no" data-pz="no:${i}">No</button>`;
-      b.className = 'pz-botones ' + q.tipo;
-    });
-  } };
+    M.serie.push(q);
+  }
+  return M.serie[k];
+}
+
+function nueva(p) {
+  const i = p.i, q = (p.q = preguntaDe(++p.k)), s = M.sitios[i];
+  p.dura = q.tipo === 'multi' ? 14 : 10; p.queda = p.dura; p.estado = 'jugando'; p.marcadas.clear();
+  p.mon = `pz${i}-${p.k}`;
+  const lista = Es.E.mundo.tema.monstruos;
+  Es.nuevoMonstruo(p.mon, { fijo: s.fondo.clone(), mira: s.pie.clone(), andando: false, alto: s.altoMon, modelo: lista[(p.k + i) % lista.length] });
+  $(`#pz-num-${i}`).textContent = formatear(q.n);
+  $(`#pz-que-${i}`).textContent = q.tipo === 'multi' ? 'Marca todas las runas' : q.texto;
+  $(`#pz-preg-${i}`).classList.remove('resuelta', 'bien', 'mal');
+  const b = $(`#pz-bot-${i}`);
+  if (q.tipo !== 'multi') { const r = b.querySelector('[data-pz^="si"]'); r.className = `btn-runa r${q.divisores[0]}`; r.innerHTML = runa(q.divisores[0]); }
+  b.querySelectorAll('button').forEach((x) => { x.disabled = false; x.classList.remove('marcada'); });
 }
 
 function responder(i, accion, v) {
-  const r = M && M.ronda;
-  if (!r || r.cerrada || i >= M.n) return;
-  const p = M.j[i];
-  if (p.resp) return;
-  const q = r.q;
-  const b = $(`#pz-bot-${i}`);
+  const p = M && M.j[i];
+  if (!p || p.estado !== 'jugando') return;
+  const q = p.q;
   if (accion === 'runa') {
     const d = Number(v);
     if (p.marcadas.has(d)) p.marcadas.delete(d); else p.marcadas.add(d);
-    b.querySelector(`.btn-runa.r${d}`).classList.toggle('marcada', p.marcadas.has(d));
+    $(`#pz-bot-${i}`).querySelector(`.btn-runa.r${d}`).classList.toggle('marcada', p.marcadas.has(d));
     sfx.runa(d);
     return;
   }
   let bien;
   if (q.tipo === 'multi') {
     if (accion === 'ninguna') p.marcadas.clear();
-    else if (accion === 'lanzar' && !p.marcadas.size) return;
+    else if (accion !== 'lanzar' || !p.marcadas.size) return;
     bien = q.divisores.every((d) => p.marcadas.has(d) === (q.n % d === 0));
   } else {
     if (accion !== 'si' && accion !== 'no') return;
     bien = (accion === 'si') === (q.n % q.divisores[0] === 0);
   }
-  p.resp = { bien, t: r.dura - r.queda };
-  if (bien && r.primero === null) r.primero = i;
-  b.querySelectorAll('button').forEach((x) => { x.disabled = true; });
-  $(`#pz-est-${i}`).textContent = '¡Respuesta enviada!';
-  sfx.clic();
-  if (M.j.every((x) => x.resp)) cerrarRonda();
+  resolver(p, bien ? 'bien' : 'mal');
 }
 export function teclaPizarra(k) {
-  if (!M || !M.ronda) return false;
+  if (!M || M.fin) return false;
   for (let i = 0; i < M.n; i++) {
     const j = TECLAS[i].indexOf(k);
     if (j < 0) continue;
-    if (M.ronda.q.tipo === 'multi') responder(i, j === 0 ? 'lanzar' : 'ninguna');
+    if (M.tipo === 'multi') responder(i, j === 0 ? 'lanzar' : 'ninguna');
     else responder(i, j === 0 ? 'si' : 'no');
     return true;
   }
   return false;
 }
 
-function cerrarRonda() {
-  const r = M.ronda;
-  r.cerrada = true;
-  const q = r.q, d = q.tipo === 'multi' ? q.correctas[q.correctas.length - 1] || q.divisores[0] : q.divisores[0];
-  M.j.forEach((p, i) => {
-    const est = $(`#pz-est-${i}`), id = r.ids[i];
-    let delta = 0;
-    if (p.resp && p.resp.bien) {
-      p.racha++; p.aciertos++;
-      delta = 100 + Math.round(100 * Math.max(0, 1 - p.resp.t / r.dura)) + (r.primero === i ? 50 : 0) + Math.min(5, p.racha - 1) * 10;
-      est.textContent = (r.primero === i ? '¡Primero! ' : '¡Bien! ') + '+' + delta;
-      est.className = 'pz-estado bien';
-      M.heroes[i].reproducir(M.heroes[i].acc.lanzar, { unaVez: true, vel: 1.5 });
-    } else {
-      p.racha = 0;
-      delta = p.resp ? -50 : 0;
-      est.textContent = p.resp ? '¡Casi! −50' : 'Sin respuesta';
-      est.className = 'pz-estado mal';
-      M.heroes[i].reproducir(M.heroes[i].acc.golpeado, { unaVez: true });
-    }
-    p.puntos = Math.max(0, p.puntos + delta);
-    $(`#pz-pts-${i}`).textContent = p.puntos;
-    Es.partir(id, COLOR[d]);
-  });
-  if (M.j.some((p) => p.resp && p.resp.bien)) sfx.acierto(q.correctas.length ? q.correctas : [d]); else sfx.fallo();
-  const lista = q.tipo === 'multi' ? (q.correctas.length ? q.correctas.map((x) => '÷' + x).join(' ') : 'Ninguna') : `${q.n % d === 0 ? 'Sí' : 'No'}: ${resumen(q.n, d)}`;
-  $('#pz-pregunta').innerHTML = `<span class="pz-num">${formatear(q.n)}</span><span class="pz-que">${lista}</span>`;
-  const ficha = M.ficha;
-  M.pendiente = { t: 2.6, f: () => { if (M && ficha === M.ficha) { M.heroes.forEach((h) => h.reproducir(h.acc.quieto, { fundido: 0.2 })); siguienteRonda(ficha, 0.1); } } };
+// Acierto: puntos (más cuanto más rápido) y a la siguiente casi sin esperar.
+// Fallo o tiempo: se ve la respuesta buena un momento antes de seguir.
+function resolver(p, como) {
+  const q = p.q, i = p.i, h = M.heroes[i];
+  const d = q.tipo === 'multi' ? q.correctas[q.correctas.length - 1] || q.divisores[0] : q.divisores[0];
+  p.estado = 'espera';
+  let delta, texto;
+  if (como === 'bien') {
+    p.racha++; p.aciertos++;
+    delta = 100 + Math.round(100 * Math.max(0, 1 - (p.dura - p.queda) / p.dura)) + Math.min(5, p.racha - 1) * 10;
+    texto = `¡Bien! +${delta}`;
+    h.reproducir(h.acc.lanzar, { unaVez: true, vel: 1.6 });
+    sfx.acierto(q.tipo === 'multi' && q.correctas.length ? q.correctas : [d]);
+  } else {
+    p.racha = 0; p.fallos++;
+    delta = como === 'mal' ? -50 : 0;
+    const era = q.tipo === 'multi' ? (q.correctas.length ? q.correctas.map((x) => '÷' + x).join(' ') : 'Ninguna') : q.n % d === 0 ? 'Sí' : 'No';
+    texto = `${como === 'mal' ? '−50' : '¡Tiempo!'} · Era: ${era}`;
+    h.reproducir(h.acc.golpeado, { unaVez: true });
+    sfx.fallo();
+  }
+  p.puntos = Math.max(0, p.puntos + delta);
+  p.espera = como === 'bien' ? 0.7 : 1.9;
+  $(`#pz-pts-${i}`).textContent = p.puntos;
+  $(`#pz-est-${i}`).textContent = texto;
+  $(`#pz-preg-${i}`).classList.add('resuelta', como === 'bien' ? 'bien' : 'mal');
+  $(`#pz-bot-${i}`).querySelectorAll('button').forEach((x) => { x.disabled = true; });
+  Es.partir(p.mon, COLOR[d], true);
 }
 
+// Final: la cámara va al ganador, que levanta la varita; los demás caen.
 function acabar() {
-  M.fin = true; M.ronda = null;
+  M.fin = true;
   Es.quitarTodos(); Et.limpiar();
-  const orden = M.j.slice().sort((a, b) => b.puntos - a.puntos);
+  M.j.forEach((p) => { $(`#pz-bot-${p.i}`).querySelectorAll('button').forEach((x) => { x.disabled = true; }); });
+  const orden = M.j.slice().sort((a, b) => b.puntos - a.puntos || b.aciertos - a.aciertos || a.fallos - b.fallos);
+  M.ganador = orden[0].i; M.tPose = 0;
+  M.heroes.forEach((h, i) => {
+    if (i === M.ganador) h.reproducir(h.acc.quieto, { fundido: 0.25 });
+    else { h.grupo.rotation.y = 0; h.reproducir(h.acc.caer, { unaVez: true }); } // de cara a la cámara: caen hacia atrás, lejos de ella
+  });
+  Es.E.foco = M.heroes[M.ganador].grupo.position.clone(); Es.E.focoEscala = M.heroes[M.ganador].grupo.scale.x;
+  Es.vista('ganador');
   Es.fiesta(true); sfx.fanfarria();
-  M.heroes.forEach((h, i) => { if (i === orden[0].i) h.reproducir(h.acc.celebrar); });
   if (alAcabar) alAcabar(orden.map((p) => ({ nombre: p.nombre, puntos: p.puntos, aciertos: p.aciertos, color: COLORES[p.i] })));
 }
 
 export function actualizarGrupo(dt) {
   if (M) {
-    for (const h of M.heroes) { h.mixer.update(dt); Es.animarAspecto(h, performance.now() / 1000); }
-    if (M.pendiente) { M.pendiente.t -= dt; if (M.pendiente.t <= 0) { const f = M.pendiente.f; M.pendiente = null; f(); } }
-    if (!M.fin) {
-      const antes = Math.ceil(M.quedan);
-      if (M.ronda && !M.ronda.cerrada) {
-        M.quedan -= dt; M.ronda.queda -= dt;
-        const m = $('#pz-pregunta').parentElement;
-        m.style.setProperty('--mecha', Math.max(0, M.ronda.queda / M.ronda.dura));
-        if (M.ronda.queda <= 0) cerrarRonda();
+    M.heroes.forEach((h, i) => {
+      h.mixer.update(dt);
+      Es.animarAspecto(h, performance.now() / 1000);
+      if (i === M.ganador) {
+        // se vuelve hacia la cámara y levanta la varita
+        M.tPose += dt;
+        const r = h.grupo.rotation;
+        r.y += Math.atan2(Math.sin(-r.y), Math.cos(-r.y)) * (1 - Math.exp(-dt * 5));
+        Es.poseVictoria(h, Math.min(1, M.tPose / 0.6));
       }
-      if (Math.ceil(M.quedan) !== antes) reloj();
-      if (M.quedan <= 0) { M.pendiente = null; acabar(); }
+    });
+    if (!M.fin) {
+      if (M.empieza > 0) {
+        M.empieza -= dt;
+        if (M.empieza <= 0) M.j.forEach(nueva);
+      } else {
+        const antes = Math.ceil(M.quedan);
+        M.quedan -= dt;
+        if (Math.ceil(M.quedan) !== antes) reloj();
+        for (const p of M.j) {
+          if (p.estado === 'jugando') {
+            p.queda -= dt;
+            $(`#pz-preg-${p.i}`).style.setProperty('--mecha', Math.max(0, p.queda / p.dura).toFixed(3));
+            if (p.queda <= 0) resolver(p, 'tiempo');
+          } else if (p.estado === 'espera') {
+            p.espera -= dt;
+            if (p.espera <= 0) { M.heroes[p.i].reproducir(M.heroes[p.i].acc.quieto, { fundido: 0.2 }); nueva(p); }
+          }
+        }
+        if (M.quedan <= 0) acabar();
+      }
     }
   }
   if (C && C.contando) {
@@ -195,9 +239,9 @@ export function actualizarGrupo(dt) {
 
 export function terminarPizarra() {
   if (!M) return;
-  M.ficha++;
   for (const h of M.heroes) { h.grupo.removeFromParent(); liberarCopia(h); }
   M = null;
+  Es.E.heroesExtra = null; Es.E.foco = null;
   Es.E.heroe.grupo.visible = true;
   Es.escalaDibujo(1);
   Es.quitarTodos(); Et.limpiar(); Es.fiesta(false);
@@ -278,4 +322,5 @@ function pintarClase() {
 export function terminarClase() { C = null; $('#p-clase').onclick = null; }
 export const enClase = () => !!C;
 export const enPizarra = () => !!M;
+export const pizarra = () => M; // para las pruebas
 export { DIVISORES };

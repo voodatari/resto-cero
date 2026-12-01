@@ -1,6 +1,6 @@
 // Resto Cero · Escena 3D (three.js r187). Aquí solo se dibuja: las reglas están en juego.js.
-import { THREE, mergeGeometries, cargarVarios, copiaAnimada, copiaEstatica, recolorear, teñir, liberarCopia, listo, alturaDe } from './modelos.js?v=1.2.2';
-import { MUNDOS_3D, modelosMundo, construirMundo, liberarMundo } from './mundos.js?v=1.2.2';
+import { THREE, mergeGeometries, cargarVarios, copiaAnimada, copiaEstatica, recolorear, teñir, liberarCopia, listo, alturaDe } from './modelos.js?v=1.2.3';
+import { MUNDOS_3D, modelosMundo, construirMundo, liberarMundo } from './mundos.js?v=1.2.3';
 import { RoomEnvironment } from './lib/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from './lib/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from './lib/addons/postprocessing/RenderPass.js';
@@ -254,7 +254,7 @@ export function crearHeroe(aspecto = { color: ROPA_BASE.Shirt, gorro: 'sin' }) {
     cabeza.updateMatrixWorld(true);
     cabeza.getWorldScale(esc);
     const e = esc.x, t = ASIENTO[gorro];
-    const pieza = SOMBREROS[gorro]();
+    const pieza = gorro === 'mago' && aspecto.colorGorro ? SOMBREROS.mago(aspecto.colorGorro) : SOMBREROS[gorro]();
     sitio.add(pieza);
     sitio.position.set(0, t.y / e, 0.02 / e);
     sitio.scale.setScalar(t.escala / e);
@@ -390,7 +390,7 @@ export function nuevoMonstruo(id, opciones = {}) {
   grupo.add(c.raiz);
   const sombra = new THREE.Mesh(new THREE.CircleGeometry(alto * 0.4, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.2, depthWrite: false }));
   sombra.position.y = 0.06; grupo.add(sombra);
-  const m = { id, ...c, sil, grupo, sombra, alto, modeloNombre: modelo, p: opciones.p ?? 0, carril: opciones.carril ?? 0, fijo: opciones.fijo || null, estado: 'vivo', t: 0, tAnim: 0, andando: opciones.andando !== false, color: T.jefe.color, flota: /abeja|fantasma|glub|calamar|orejon/.test(modelo) };
+  const m = { id, ...c, sil, grupo, sombra, alto, modeloNombre: modelo, p: opciones.p ?? 0, carril: opciones.carril ?? 0, fijo: opciones.fijo || null, mira: opciones.mira || null, estado: 'vivo', t: 0, tAnim: 0, andando: opciones.andando !== false, color: T.jefe.color, flota: /abeja|fantasma|glub|calamar|orejon/.test(modelo) };
   E.actores.set(id, m);
   E.escena.add(grupo);
   colocar(m);
@@ -408,6 +408,7 @@ function colocar(m) {
   const { desde, hasta: h } = E.camino;
   // Por el camino se mira en la dirección de la marcha (hacia Cero); el jefe mira a Cero y los de «El intruso», al frente.
   if (m.id === 'jefe') m.grupo.rotation.y = Math.atan2(h.x - m.grupo.position.x, h.z - m.grupo.position.z + 6);
+  else if (m.mira) m.grupo.rotation.y = Math.atan2(m.mira.x - m.grupo.position.x, m.mira.z - m.grupo.position.z);
   else if (m.fijo) m.grupo.rotation.y = Math.atan2(h.x - m.grupo.position.x, h.z - m.grupo.position.z + 3.5);
   else m.grupo.rotation.y = Math.atan2(h.x - desde.x, h.z - desde.z);
 }
@@ -425,14 +426,13 @@ export function quitarTodos() { for (const id of [...E.actores.keys()]) quitarMo
 export function fijarObjetivo(id) { E.objetivo = id; }
 
 // El número se parte: el monstruo se estira, estalla en chispas y desaparece.
-export function partir(id, color) {
+export function partir(id, color, suave = false) {
   const m = E.actores.get(id);
   if (!m || m.estado !== 'vivo') return null;
   m.estado = 'partido'; m.t = 0; m.color = color || m.color;
   m.reproducir(m.acc.golpeado, { unaVez: true });
   const p = m.grupo.position.clone(); p.y += m.alto * 0.55;
-  pausaGolpe(0.075);
-  temblor(0.28);
+  if (!suave) { pausaGolpe(0.075); temblor(0.28); } // en la Pizarra cada uno va a su ritmo: sin sacudir a los demás
   emitir(p, 46, [m.color, '#ffffff', '#ffe066'], { vel: 7, tam: 0.4 });
   anillo(p, m.color);
   return p;
@@ -637,6 +637,8 @@ function posVista(v) {
   if (v === 'jefe') return vert ? VISTA_JEFE_VERTICAL : VISTAS_JEFE[0];
   if (v === 'tienda') return { p: [h.x, 2.9, h.z + 9], m: [h.x, 1.75, h.z] };
   if (v === 'final') return vert ? { p: [h.x, 3.8, h.z + 10], m: [h.x, 3.6, h.z - 3] } : { p: [h.x + 6, 3.6, h.z + 9], m: [h.x + 3, 3.4, h.z - 4] };
+  if (v === 'pizarra') return { p: [0, 4.6, 10], m: [0, 1.3, -2.5] };
+  if (v === 'ganador') { const f = E.foco || h, s = E.focoEscala || 1; return { p: [f.x, 2.9 * s, f.z + 10.5 * s], m: [f.x, 1.45 * s, f.z] }; }
   if (v === 'clase') return vert ? { p: [0, 7, 9], m: [0, 2.8, -6] } : { p: [0, 6, 9], m: [0, 2.6, -6] };
   return vert ? { p: [0, 10.4, 11.6], m: [0, 0.2, -6.2] } : { p: [0.1, 7.0, 9.4], m: [0, 0.7, -4.6] };
 }
@@ -715,6 +717,58 @@ function evaluarVistaJefe(v, jefe) {
   if (cabe(b)) a = b; else for (let i = 0; i < 16; i++) { const m = (a + b) / 2; if (cabe(m)) a = m; else b = m; }
   return { dy, alto: a, heroeBien: heroe.delante && heroe.x > 30 && heroe.x < w - 30 };
 }
+// La cámara en su encuadre final (sin el amortiguador): sirve para colocar cosas según la interfaz.
+function camaraObjetivo() {
+  const w = innerWidth, h = innerHeight, o = E.proyObj || { fov: 40, dx: 0, dy: 0 };
+  _cj.fov = o.fov; _cj.aspect = w / h; _cj.near = 0.1; _cj.far = 500;
+  if (Math.abs(o.dx) > 0.25 || Math.abs(o.dy) > 0.25) _cj.setViewOffset(w, h, o.dx, o.dy, w, h); else _cj.clearViewOffset();
+  _cj.updateProjectionMatrix();
+  _cj.position.copy(E.camPosObj); _cj.lookAt(E.camMiraObj); _cj.updateMatrixWorld();
+  return _cj;
+}
+// Punto del suelo (altura y) que se verá en el píxel (px, py).
+export function sueloEn(px, py, y = 0) {
+  const c = camaraObjetivo();
+  const d = new THREE.Vector3((px / innerWidth) * 2 - 1, -(py / innerHeight) * 2 + 1, 0.5).unproject(c).sub(c.position).normalize();
+  return c.position.clone().addScaledVector(d, (y - c.position.y) / d.y);
+}
+export function enPantallaObjetivo(v) {
+  _vj.copy(v).project(camaraObjetivo());
+  return { x: (_vj.x * 0.5 + 0.5) * innerWidth, y: (-_vj.y * 0.5 + 0.5) * innerHeight };
+}
+// Pose de victoria: el brazo de la varita, estirado hacia arriba sobre la animación de reposo (el modelo no trae
+// ninguna de victoria y la voltereta no vale). Se aplica después de actualizar el mezclador; w = 0…1 la funde.
+const _va = new THREE.Vector3(), _vb = new THREE.Vector3(), _vt = new THREE.Vector3(), _vl = new THREE.Vector3();
+const _qa = new THREE.Quaternion(), _qw = new THREE.Quaternion(), _qh = new THREE.Quaternion(), _qp = new THREE.Quaternion();
+export function poseVictoria(h, w) {
+  if (!h.brazo) { const b = {}; h.modelo.traverse((o) => { if (o.name === 'UpperArmR') b.ua = o; else if (o.name === 'LowerArmR') b.la = o; else if (o.name === 'FistR') b.pu = o; else if (o.name === 'Torso') b.to = o; }); h.brazo = b; }
+  const { ua, la, pu, to } = h.brazo;
+  if (!ua || !la || !pu || !to || w <= 0) return;
+  h.grupo.updateMatrixWorld(true);
+  to.getWorldPosition(_vt); ua.getWorldPosition(_vl);
+  _vl.sub(_vt).setY(0).normalize(); // hacia fuera, por el lado del brazo
+  // En diagonal (fuera, arriba y algo adelante): recto hacia arriba la mano queda escondida tras la cabeza grande.
+  const giro = h.grupo.rotation.y, fx = Math.sin(giro), fz = Math.cos(giro);
+  const arriba = _vt.set(_vl.x * 0.9 + fx * 0.4, 1.05, _vl.z * 0.9 + fz * 0.4).normalize();
+  for (const [hueso, hijo] of [[ua, la], [la, pu]]) {
+    hueso.getWorldPosition(_va); hijo.getWorldPosition(_vb);
+    _qa.setFromUnitVectors(_vb.sub(_va).normalize(), arriba);
+    _qw.identity().slerp(_qa, Math.min(1, w));
+    hueso.getWorldQuaternion(_qh); hueso.parent.getWorldQuaternion(_qp);
+    hueso.quaternion.copy(_qp.invert().multiply(_qw.multiply(_qh)));
+    hueso.updateMatrixWorld(true);
+  }
+  // y la varita (su eje +Y), en alto: casi vertical, algo hacia fuera
+  const vara = h.orbe && h.orbe.parent;
+  if (vara && vara.parent) {
+    if (!vara.userData.giro0) vara.userData.giro0 = vara.quaternion.clone();
+    _vt.set(_vl.x * 0.35 + fx * 0.15, 1, _vl.z * 0.35 + fz * 0.15).normalize();
+    _qa.setFromUnitVectors(_vb.set(0, 1, 0), _vt); // giro en el mundo que la deja así
+    vara.parent.getWorldQuaternion(_qp);
+    _qw.copy(_qp.invert().multiply(_qa)); // en el espacio de la mano
+    vara.quaternion.copy(vara.userData.giro0).slerp(_qw, Math.min(1, w));
+  }
+}
 function aplicarVistaJefe(v, dy) { E.camPosObj.set(...v.p); E.camMiraObj.set(v.m[0], v.m[1] + dy, v.m[2]); }
 // Se llama cada vez que cambia el encuadre (empieza el jefe, giro de pantalla, cambios en la interfaz).
 function encuadrarJefe() {
@@ -757,7 +811,7 @@ function ajustarProyeccion(inmediato = false) {
     aplicarProyeccion();
     return;
   }
-  const juego = E.vista !== 'menu' && E.vista !== 'final';
+  const juego = E.vista !== 'menu' && E.vista !== 'final' && E.vista !== 'ganador';
   const libre = juego ? Math.max(h * 0.45, h - E.margen.arriba - E.margen.abajo) : h;
   const hfov = ((asp < 0.9 ? 44 : 60) * Math.PI) / 180;
   const vfovAncho = (2 * Math.atan(Math.tan(hfov / 2) / asp) * 180) / Math.PI;

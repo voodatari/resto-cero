@@ -1,5 +1,13 @@
 # Cambios de Resto Cero
 
+## v1.2.3 · 2026-11-30 · Pizarra a tu ritmo, final con ganador y logo limpio
+
+- **Pizarra: cada jugador a su ritmo.** Cada uno tiene su propia pregunta en su tarjeta y pasa a la siguiente en cuanto responde: quien va más rápido (y acierta) hace más puntos. Los números salen en el mismo orden para todos, así que es justo. Si fallas o se acaba tu tiempo, ves un momento la respuesta buena antes de seguir.
+- **Pizarra más limpia:** fuera el panel grande común; arriba solo el botón de salir y el reloj. Tarjetas compactas (nombre, número, pregunta y botones, sin huecos) y botones más pequeños.
+- **Magos enteros:** cada mago está encima de su tarjeta, a un tamaño que cabe en pantalla, con su Restito delante; el sombrero es del color de su ropa.
+- **Final de la Pizarra:** la cámara va al ganador, que se gira y levanta la varita; los demás caen al suelo. Ya no hay voltereta.
+- **Logo:** la pata de la R y la barra de la t ya no tienen una línea oscura por encima.
+
 ## v1.2.2 · 2026-11-30 · Poderes desde cero, celebración quieta y cámara fija
 
 - En Muerte súbita y «¿Cuánto sobra?», perder suena a derrota y Cero cae (antes se celebraba).

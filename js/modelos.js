@@ -9,7 +9,7 @@ const MODELOS = new Map(), LISTOS = new Map(), ALTURAS = new Map();
 
 export function cargar(nombre) {
   if (!MODELOS.has(nombre)) {
-    MODELOS.set(nombre, new Promise((ok, mal) => cargador.load(`modelos/${nombre}.glb?v=1.2.2`, ok, undefined, mal))
+    MODELOS.set(nombre, new Promise((ok, mal) => cargador.load(`modelos/${nombre}.glb?v=1.2.3`, ok, undefined, mal))
       .then((g) => { quitarMorph(g.scene); sanearPesos(g.scene); fusionarEsqueletos(g.scene); LISTOS.set(nombre, g); return g; })
       .catch((e) => { console.warn('modelo', nombre, e); MODELOS.delete(nombre); return null; }));
   }

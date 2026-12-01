@@ -1,14 +1,14 @@
 // Resto Cero · Reglas de la partida: oleadas, las actividades, especiales, jefes y modos. Todo el tiempo va con el
 // reloj del juego (pausa y explicaciones lo congelan).
-import * as Es from './escena.js?v=1.2.2';
-import { THREE } from './modelos.js?v=1.2.2';
-import * as Et from './etiquetas.js?v=1.2.2';
-import * as Ex from './explicaciones.js?v=1.2.2';
-import * as Pr from './progreso.js?v=1.2.2';
-import { sfx, musica } from './audio.js?v=1.2.2';
-import { Generador, configEtapa, preguntaPorque, formatear, sumaCifras, diagnosticar, diagnosticarMulti, cifrasDe, textoSiNo, correctasDe } from './preguntas.js?v=1.2.2';
-import { guionFallo, enPalabras } from './guiones.js?v=1.2.2';
-import { runa, ICONOS, COLOR } from './iconos.js?v=1.2.2';
+import * as Es from './escena.js?v=1.2.3';
+import { THREE } from './modelos.js?v=1.2.3';
+import * as Et from './etiquetas.js?v=1.2.3';
+import * as Ex from './explicaciones.js?v=1.2.3';
+import * as Pr from './progreso.js?v=1.2.3';
+import { sfx, musica } from './audio.js?v=1.2.3';
+import { Generador, configEtapa, preguntaPorque, formatear, sumaCifras, diagnosticar, diagnosticarMulti, cifrasDe, textoSiNo, correctasDe } from './preguntas.js?v=1.2.3';
+import { guionFallo, enPalabras } from './guiones.js?v=1.2.3';
+import { runa, ICONOS, COLOR } from './iconos.js?v=1.2.3';
 
 const $ = (s) => document.querySelector(s);
 export const J = { activo: false, ficha: 0, reto: null, pausado: false, explicando: false, congelado: false };

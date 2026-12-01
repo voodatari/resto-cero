@@ -63,7 +63,7 @@ La velocidad sube de ×1 (primera etapa) a ×1,3 (último jefe) y un 3 % más co
 | Jefe: un escudo por golpe (4), no «un escudo por runa correcta» | enseñar solo las runas que valen daría la respuesta |
 | Clase con la mano: solo números con respuesta única con los dedos | con 30 habría que enseñar 2, 3, 5 y 10 a la vez; si vale el 10, diez dedos |
 | Reto del día y código: serie entera generada al empezar, sin repeticiones de fallos ni «¿Por qué?» | si no, cada alumno acababa con preguntas distintas |
-| Pizarra: el número se ve una sola vez, enorme, arriba | cuatro etiquetas iguales se tapaban |
+| Pizarra: cada jugador con su pregunta en su tarjeta y a su ritmo (v1.2.3; antes un número común enorme arriba) | lo pidió el profe: el rápido gana más puntos, y el panel común tapaba a los magos |
 | Modo experto: se abre con 8 de las 16 especies | es «la mitad de la Restidex» |
 
 ## Descartado

@@ -1,17 +1,17 @@
 // Resto Cero · Pantallas, menús y flujo.
-import * as Es from './escena.js?v=1.2.2';
-import * as Et from './etiquetas.js?v=1.2.2';
-import * as Ex from './explicaciones.js?v=1.2.2';
-import * as J from './juego.js?v=1.2.2';
-import * as Gr from './grupo.js?v=1.2.2';
-import * as Mapa from './mapa.js?v=1.2.2';
-import * as Pr from './progreso.js?v=1.2.2';
-import { sfx, musica, volumenes, precargarMusica } from './audio.js?v=1.2.2';
-import { MUNDOS, configEtapa, configLibre, codificarReto, descodificarReto, semillaDelDia, formatear, DIVISORES } from './preguntas.js?v=1.2.2';
-import { runa, ICONOS, COLOR } from './iconos.js?v=1.2.2';
-import { sinScroll, ajustarVisibles } from './ajuste.js?v=1.2.2';
+import * as Es from './escena.js?v=1.2.3';
+import * as Et from './etiquetas.js?v=1.2.3';
+import * as Ex from './explicaciones.js?v=1.2.3';
+import * as J from './juego.js?v=1.2.3';
+import * as Gr from './grupo.js?v=1.2.3';
+import * as Mapa from './mapa.js?v=1.2.3';
+import * as Pr from './progreso.js?v=1.2.3';
+import { sfx, musica, volumenes, precargarMusica } from './audio.js?v=1.2.3';
+import { MUNDOS, configEtapa, configLibre, codificarReto, descodificarReto, semillaDelDia, formatear, DIVISORES } from './preguntas.js?v=1.2.3';
+import { runa, ICONOS, COLOR } from './iconos.js?v=1.2.3';
+import { sinScroll, ajustarVisibles } from './ajuste.js?v=1.2.3';
 
-const VERSION = '1.2.2';
+const VERSION = '1.2.3';
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 const P = Pr.P;
@@ -38,7 +38,7 @@ function medirMargenes() {
     Es.margenes(hud.bottom, barra.height);
   } else if (pantalla === 'p-pizarra') {
     const c = $('#p-pizarra .pz-columnas');
-    if (c) Es.margenes($('#p-pizarra .pz-arriba').getBoundingClientRect().bottom, innerHeight - c.getBoundingClientRect().top);
+    if (c) { Es.margenes($('#p-pizarra .pz-arriba').getBoundingClientRect().bottom, innerHeight - c.getBoundingClientRect().top); Gr.recolocarPizarra(); }
   } else if (pantalla === 'p-clase') {
     const a = $('#p-clase .cl-arriba'), b = $('#p-clase .cl-abajo');
     if (a && b) Es.margenes(a.getBoundingClientRect().bottom * 0.75, innerHeight - b.getBoundingClientRect().top);
@@ -115,7 +115,7 @@ let vineta = 0, despuesHistoria = null;
 async function historia(despues = menu) {
   despuesHistoria = despues;
   await Es.cargarEspecies();
-  const { cargarVarios } = await import('./modelos.js?v=1.2.2');
+  const { cargarVarios } = await import('./modelos.js?v=1.2.3');
   await cargarVarios(['j-demonio']);
   vineta = 0;
   ver('p-historia');
@@ -758,5 +758,6 @@ window.__restocero = {
   congelar: (v) => { J.J.congelado = v; },
   estado: () => ({ pantalla, q: J.J.reto && J.J.reto.q, estado: J.J.reto && J.J.reto.estado, vidas: J.J.vidas, puntos: J.J.puntos, hechas: J.J.hechas, explicando: J.J.explicando, activo: J.J.activo }),
   estadisticas: () => Es.estadisticas(),
+  pizarra: Gr.pizarra,
 };
 arrancar();

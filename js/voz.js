@@ -52,7 +52,7 @@ var VozPiper = (function () {
         if (!window.Worker || !window.WebAssembly) { estado = 'error'; error = new Error('Este navegador no admite WebAssembly'); avisarProgreso(0); return Promise.reject(error); }
         estado = 'cargando';
         promesaCarga = new Promise(function (ok, mal) {
-            try { worker = new Worker('voz-worker.js?v=1.2.2'); } catch (e) { estado = 'error'; error = e; promesaCarga = null; return mal(e); }
+            try { worker = new Worker('voz-worker.js?v=1.2.3'); } catch (e) { estado = 'error'; error = e; promesaCarga = null; return mal(e); }
             worker.onmessage = function (ev) {
                 var m = ev.data;
                 if (m.t === 'progreso') avisarProgreso(m.f);

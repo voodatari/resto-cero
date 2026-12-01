@@ -1,6 +1,6 @@
 // Resto Cero · Los seis mundos: islas flotantes sobre un mar de nubes, cada una con su paleta y su decorado.
 // El decorado es estático: se instancia por modelo y las piezas sueltas se funden por material.
-import { THREE, mergeGeometries, copiaEstatica, listo } from './modelos.js?v=1.2.2';
+import { THREE, mergeGeometries, copiaEstatica, listo } from './modelos.js?v=1.2.3';
 
 export const MUNDOS_3D = {
   prados: {

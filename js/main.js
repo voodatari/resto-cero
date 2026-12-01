@@ -1,17 +1,17 @@
 // Resto Cero · Pantallas, menús y flujo.
-import * as Es from './escena.js?v=1.2.3';
-import * as Et from './etiquetas.js?v=1.2.3';
-import * as Ex from './explicaciones.js?v=1.2.3';
-import * as J from './juego.js?v=1.2.3';
-import * as Gr from './grupo.js?v=1.2.3';
-import * as Mapa from './mapa.js?v=1.2.3';
-import * as Pr from './progreso.js?v=1.2.3';
-import { sfx, musica, volumenes, precargarMusica } from './audio.js?v=1.2.3';
-import { MUNDOS, configEtapa, configLibre, codificarReto, descodificarReto, semillaDelDia, formatear, DIVISORES } from './preguntas.js?v=1.2.3';
-import { runa, ICONOS, COLOR } from './iconos.js?v=1.2.3';
-import { sinScroll, ajustarVisibles } from './ajuste.js?v=1.2.3';
+import * as Es from './escena.js?v=1.2.4';
+import * as Et from './etiquetas.js?v=1.2.4';
+import * as Ex from './explicaciones.js?v=1.2.4';
+import * as J from './juego.js?v=1.2.4';
+import * as Gr from './grupo.js?v=1.2.4';
+import * as Mapa from './mapa.js?v=1.2.4';
+import * as Pr from './progreso.js?v=1.2.4';
+import { sfx, musica, volumenes, precargarMusica } from './audio.js?v=1.2.4';
+import { MUNDOS, configEtapa, configLibre, codificarReto, descodificarReto, semillaDelDia, formatear, DIVISORES } from './preguntas.js?v=1.2.4';
+import { runa, ICONOS, COLOR } from './iconos.js?v=1.2.4';
+import { sinScroll, ajustarVisibles } from './ajuste.js?v=1.2.4';
 
-const VERSION = '1.2.3';
+const VERSION = '1.2.4';
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 const P = Pr.P;
@@ -115,7 +115,7 @@ let vineta = 0, despuesHistoria = null;
 async function historia(despues = menu) {
   despuesHistoria = despues;
   await Es.cargarEspecies();
-  const { cargarVarios } = await import('./modelos.js?v=1.2.3');
+  const { cargarVarios } = await import('./modelos.js?v=1.2.4');
   await cargarVarios(['j-demonio']);
   vineta = 0;
   ver('p-historia');
@@ -214,7 +214,8 @@ function configurar(modo) {
     else c += grupo('Jugadores', uno('jug', [2, 3, 4], sel.jugadores, (v) => v))
       + `<div class="rejilla-2">${Array.from({ length: sel.jugadores }, (_, i) => `<label class="campo-nombre"><input data-nombre="${i}" maxlength="12" value="${esc(sel.nombres[i])}"></label>`).join('')}</div>`
       + grupo('Preguntas', uno('tipoPz', ['sino', 'multi'], sel.tipoPz, (v) => NOMBRE_TIPO[v]))
-      + grupo('Tiempo', uno('min', [1, 2, 3], sel.minutos, (v) => `${v} min`)) + runasChips();
+      + grupo('Tiempo', uno('min', [1, 2, 3], sel.minutos, (v) => `${v} min`)) + runasChips()
+      + '<p class="nota">Cada 3 aciertos ganas un ataque: elige a qué rival congelar durante 3 segundos.</p>';
   }
   if (modo === 'clase') c += '<p class="nota">Sale un número y la clase responde con los dedos: 2, 3, 5 o los diez para el 10. Puño = ninguna.</p>' + runasChips()
     + grupo('Cifras (como mucho)', uno('cmax', [2, 3, 4], Math.min(4, sel.cifrasMax), (v) => v))
@@ -296,7 +297,7 @@ async function jugarModo(modo) {
     empezar({ modo, cfg: libre(['sino']), total: 20, vidas: 3, nombreModo: '¿Cuánto sobra?' });
   } else if (modo === 'pizarra') {
     if (!Gr.pizarraPosible()) return;
-    await mundo('ciudadela'); musica('ciudadela'); ultima = repetir;
+    await mundo('pizarra'); musica('ciudadela'); ultima = repetir;
     J.salir();
     ver('p-pizarra');
     Gr.empezarPizarra({ nombres: sel.nombres.slice(0, sel.jugadores).map((n, i) => n.trim() || `Jugador ${i + 1}`), minutos: sel.minutos, tipo: sel.tipoPz, divisores: sel.divisores.slice() });

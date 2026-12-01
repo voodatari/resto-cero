@@ -1,5 +1,11 @@
 # Cambios de Resto Cero
 
+## v1.2.4 · 2026-12-01 · Ataques en la Pizarra, escenario despejado y jefes enfrente
+
+- **Pizarra, ataques:** cada 3 aciertos ganas un ataque (se acumulan hasta 3). Eliges a qué rival lanzarlo, con un botón de su color: lo congela 3 segundos (no puede responder, pero su tiempo corre). No se puede atacar a quien ya está congelado.
+- **Pizarra, escenario despejado:** sin la valla ni los adornos que tapaban al enemigo del mago de la izquierda (en cuatro jugadores).
+- **Jefes enfrente de Cero:** ahora están justo delante de él, en su misma línea, con la cámara centrada en los dos y algo más alta para verlos por encima de Cero. El Restito hijo sale al lado de Cero.
+
 ## v1.2.3 · 2026-11-30 · Pizarra a tu ritmo, final con ganador y logo limpio
 
 - **Pizarra: cada jugador a su ritmo.** Cada uno tiene su propia pregunta en su tarjeta y pasa a la siguiente en cuanto responde: quien va más rápido (y acierta) hace más puntos. Los números salen en el mismo orden para todos, así que es justo. Si fallas o se acaba tu tiempo, ves un momento la respuesta buena antes de seguir.

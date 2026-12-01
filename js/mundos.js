@@ -1,6 +1,6 @@
 // Resto Cero · Los seis mundos: islas flotantes sobre un mar de nubes, cada una con su paleta y su decorado.
 // El decorado es estático: se instancia por modelo y las piezas sueltas se funden por material.
-import { THREE, mergeGeometries, copiaEstatica, listo } from './modelos.js?v=1.2.3';
+import { THREE, mergeGeometries, copiaEstatica, listo } from './modelos.js?v=1.2.4';
 
 export const MUNDOS_3D = {
   prados: {
@@ -83,6 +83,8 @@ export const MUNDOS_3D = {
     fijos: [{ m: 'castillo', x: -5, z: -30, alto: 14, ry: 0.1 }, { m: 'torre-1', x: -12, z: -12, alto: 8, ry: 0.4 }, { m: 'torre-1', x: 14, z: -8, alto: 7, ry: -0.6 }, { m: 'muralla', x: -13, z: -3, alto: 3.2, ry: 1.3 }, { m: 'puerta', x: 12, z: -18, alto: 6, ry: -0.7 }],
   },
 };
+// Para la Pizarra: el mismo castillo, pero sin vallas ni adornos en la zona donde se colocan magos y enemigos.
+MUNDOS_3D.pizarra = { ...MUNDOS_3D.ciudadela, despejado: true };
 export function modelosMundo(clave) {
   const T = MUNDOS_3D[clave];
   const s = new Set([...T.monstruos, T.jefe.m]);
@@ -452,7 +454,7 @@ export function construirMundo(clave, camino, calidad) {
   const semilla = [...clave].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) >>> 0;
   const r = rngSemilla(semilla);
   g.add(cielo(T.cielo));
-  g.add(marDeNubes(clave === 'volcan' ? '#6b2c22' : clave === 'ciudadela' ? '#a99ae0' : clave === 'mercado' ? '#ffd2b0' : '#ffffff', semilla + 3));
+  g.add(marDeNubes(clave === 'volcan' ? '#6b2c22' : clave === 'ciudadela' || clave === 'pizarra' ? '#a99ae0' : clave === 'mercado' ? '#ffd2b0' : '#ffffff', semilla + 3));
 
   const texSuelo = texturaSuelo(T.suelo[0], T.suelo[1], T.tipo === 'tablas' ? 'tablas' : T.tipo, semilla);
   if (T.base === 'muelle') {
@@ -516,6 +518,7 @@ export function construirMundo(clave, camino, calidad) {
       let x = 0, z = 0, ok = false;
       for (let k = 0; k < 60 && !ok; k++) {
         x = -17 + r() * 34; z = -23 + r() * (d.lejos ? 20 : 30);
+        if (T.despejado && z > -16) continue; // nada delante del castillo
         if (d.agua) { x = (r() < 0.5 ? -1 : 1) * (13.5 + r() * 6); ok = true; break; }
         if (T.base === 'muelle' ? Math.abs(x) > 11.6 || z > 6 || z < -19 : !dentroIsla(x, z, 0.88)) continue;
         ok = libre(x, z, d.cerca ? 2.7 : 3.6 + alto * 0.18) && (!d.lejos || z < -8 || Math.abs(x) > 11) && (alto < 1.4 || z < 3);
@@ -530,6 +533,7 @@ export function construirMundo(clave, camino, calidad) {
   }
   const oscuro = new Map(), tejados = [], torres = [];
   for (const f of T.fijos) {
+    if (T.despejado && f.m === 'muralla') continue; // la valla tapaba al enemigo del mago de la izquierda
     const c = copiaEstatica(f.m, f.alto);
     if (!c) continue;
     c.position.set(f.x, f.y || 0, f.z); c.rotation.y = f.ry || 0;
@@ -559,6 +563,7 @@ export function construirMundo(clave, camino, calidad) {
   // sitios junto al camino (a `lado` unidades y a la altura `t` del recorrido): ahí la cámara siempre los ve
   const orilla = (t, lado) => new THREE.Vector3().copy(camino.desde).lerp(camino.hasta, t).add(new THREE.Vector3(-dir.z, 0, dir.x).normalize().multiplyScalar(lado));
   if (clave === 'volcan') humo(g, animados, [orilla(0.25, 4.4), orilla(0.5, -4.6), orilla(0.68, 5)], { color: '#c9b2ba', n: 9, tam: 0.38, altura: 3.4, opacidad: 0.34 });
+  if (clave === 'pizarra') banderas(g, animados, torres, '#d92b3a');
   if (clave === 'ciudadela') banderas(g, animados, [...torres, orilla(0.28, 4), orilla(0.28, -4), orilla(0.6, 4.2), orilla(0.6, -4.2)], '#d92b3a');
   return { grupo: g, animados, tema: T };
 }

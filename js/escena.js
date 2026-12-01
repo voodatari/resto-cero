@@ -1,6 +1,6 @@
 // Resto Cero · Escena 3D (three.js r187). Aquí solo se dibuja: las reglas están en juego.js.
-import { THREE, mergeGeometries, cargarVarios, copiaAnimada, copiaEstatica, recolorear, teñir, liberarCopia, listo, alturaDe } from './modelos.js?v=1.2.3';
-import { MUNDOS_3D, modelosMundo, construirMundo, liberarMundo } from './mundos.js?v=1.2.3';
+import { THREE, mergeGeometries, cargarVarios, copiaAnimada, copiaEstatica, recolorear, teñir, liberarCopia, listo, alturaDe } from './modelos.js?v=1.2.4';
+import { MUNDOS_3D, modelosMundo, construirMundo, liberarMundo } from './mundos.js?v=1.2.4';
 import { RoomEnvironment } from './lib/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from './lib/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from './lib/addons/postprocessing/RenderPass.js';
@@ -289,15 +289,11 @@ export function aspectoHeroe(a) {
   colocarHeroe();
 }
 const SUELO_HEROE = 0.03; // sobre el camino
-const SITIO_JEFE = { vertical: new THREE.Vector3(0.45, 0, -4.6), horizontal: new THREE.Vector3(1.4, 0, -4.2) };
-const sitioJefe = () => (E.vertical ? SITIO_JEFE.vertical : SITIO_JEFE.horizontal);
-// Dónde está Cero: al final del camino; con el jefe, en el móvil se echa a la izquierda.
-const _sitioHeroe = new THREE.Vector3();
-function sitioHeroe() {
-  _sitioHeroe.copy(E.camino.hasta);
-  if (E.vertical && E.actores.has('jefe')) _sitioHeroe.x -= 1.75;
-  return _sitioHeroe;
-}
+// El jefe está justo delante de Cero (en su misma línea), a unos pasos.
+const _sitioJefe = new THREE.Vector3();
+const sitioJefe = () => _sitioJefe.set(E.camino.hasta.x, 0, E.camino.hasta.z - 5.6);
+// Dónde está Cero: al final del camino.
+const sitioHeroe = () => E.camino.hasta;
 function colocarHeroe() {
   const h = E.heroe;
   if (!h || !E.camino) return;
@@ -455,9 +451,9 @@ function anillo(pos, color) {
 }
 
 // Rayo de la runa: sale de Cero y llega al número.
-export function lanzarRuna(d, destino, alLlegar, dur = 0.32) {
-  accionHeroe('lanzar', 0.5);
-  const desde = E.heroe.grupo.position.clone().setY(1.7);
+export function lanzarRuna(d, destino, alLlegar, dur = 0.32, origen = null) {
+  if (!origen) accionHeroe('lanzar', 0.5);
+  const desde = origen ? origen.clone() : E.heroe.grupo.position.clone().setY(1.7);
   const o = new THREE.Mesh(geoCache(d, 0.55), matRuna(d));
   o.position.copy(desde); E.escena.add(o);
   let t = 0;
@@ -634,7 +630,7 @@ export function posHeroe(alto = 1.5) { return aPantalla(_p2.copy(E.heroe.grupo.p
 function posVista(v) {
   const h = E.camino.hasta, vert = E.vertical;
   if (v === 'menu') return vert ? { p: [h.x + 0.4, 3.4, h.z + 8.2], m: [h.x, 1.9, h.z - 1.5] } : { p: [h.x + 5.6, 3.1, h.z + 7.6], m: [h.x + 2.6, 1.8, h.z - 1.4] };
-  if (v === 'jefe') return vert ? VISTA_JEFE_VERTICAL : VISTAS_JEFE[0];
+  if (v === 'jefe') return centradaEnCero(vert ? VISTA_JEFE_VERTICAL : VISTAS_JEFE[0]);
   if (v === 'tienda') return { p: [h.x, 2.9, h.z + 9], m: [h.x, 1.75, h.z] };
   if (v === 'final') return vert ? { p: [h.x, 3.8, h.z + 10], m: [h.x, 3.6, h.z - 3] } : { p: [h.x + 6, 3.6, h.z + 9], m: [h.x + 3, 3.4, h.z - 4] };
   if (v === 'pizarra') return { p: [0, 4.6, 10], m: [0, 1.3, -2.5] };
@@ -679,9 +675,9 @@ export function vista(v, inmediato = false) {
 // Cámaras del jefe: bajas y mirando hacia arriba, para que imponga. La primera es la de siempre (y la única en vertical);
 // las demás son panorámicas (solo ordenador). En cada una se calcula cuánto bajar la mirada para que Cero quede justo
 // sobre los botones y cuánto puede medir el jefe sin meterse bajo la interfaz.
-const VISTA_JEFE_VERTICAL = { p: [0, 4.6, 11.8], m: [0, 3.8, -4.6] };
+const VISTA_JEFE_VERTICAL = { p: [0, 7, 12], m: [0, 3.4, -4.6] };
 const VISTAS_JEFE = [
-  { p: [0.2, 4.4, 11], m: [-0.2, 3.6, -4] },
+  { p: [0.2, 7, 11.2], m: [-0.2, 3.2, -4] },
   { p: [-8.5, 4.8, 8], m: [0.4, 3.6, -4] },
   { p: [9, 5.4, 8.5], m: [-0.8, 3.6, -4] },
   { p: [-2.5, 8, 11.5], m: [0, 2.8, -4] },
@@ -689,7 +685,10 @@ const VISTAS_JEFE = [
 ];
 let iVista = 0;
 const _cj = new THREE.PerspectiveCamera(), _vj = new THREE.Vector3(), _derj = new THREE.Vector3();
+// Las cámaras del jefe se definen con Cero en x = 0; se desplazan hasta donde esté Cero.
+const centradaEnCero = (v) => ({ p: [v.p[0] + E.camino.hasta.x, v.p[1], v.p[2]], m: [v.m[0] + E.camino.hasta.x, v.m[1], v.m[2]] });
 function evaluarVistaJefe(v, jefe) {
+  v = centradaEnCero(v);
   const w = innerWidth, h = innerHeight, o = E.proyObj;
   // sitio libre: bajo el marcador más el cartel del jefe, y sobre los botones
   const techo = E.margen.arriba + Math.max(!E.vertical && h < 600 ? 84 : 64, h * (E.vertical ? 0.105 : 0.12)), suelo = h - E.margen.abajo * 0.88;
@@ -769,7 +768,7 @@ export function poseVictoria(h, w) {
     vara.quaternion.copy(vara.userData.giro0).slerp(_qw, Math.min(1, w));
   }
 }
-function aplicarVistaJefe(v, dy) { E.camPosObj.set(...v.p); E.camMiraObj.set(v.m[0], v.m[1] + dy, v.m[2]); }
+function aplicarVistaJefe(v, dy) { v = centradaEnCero(v); E.camPosObj.set(...v.p); E.camMiraObj.set(v.m[0], v.m[1] + dy, v.m[2]); }
 // Se llama cada vez que cambia el encuadre (empieza el jefe, giro de pantalla, cambios en la interfaz).
 function encuadrarJefe() {
   const jefe = E.actores.get('jefe');

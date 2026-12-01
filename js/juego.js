@@ -1,14 +1,14 @@
 // Resto Cero · Reglas de la partida: oleadas, las actividades, especiales, jefes y modos. Todo el tiempo va con el
 // reloj del juego (pausa y explicaciones lo congelan).
-import * as Es from './escena.js?v=1.2.3';
-import { THREE } from './modelos.js?v=1.2.3';
-import * as Et from './etiquetas.js?v=1.2.3';
-import * as Ex from './explicaciones.js?v=1.2.3';
-import * as Pr from './progreso.js?v=1.2.3';
-import { sfx, musica } from './audio.js?v=1.2.3';
-import { Generador, configEtapa, preguntaPorque, formatear, sumaCifras, diagnosticar, diagnosticarMulti, cifrasDe, textoSiNo, correctasDe } from './preguntas.js?v=1.2.3';
-import { guionFallo, enPalabras } from './guiones.js?v=1.2.3';
-import { runa, ICONOS, COLOR } from './iconos.js?v=1.2.3';
+import * as Es from './escena.js?v=1.2.4';
+import { THREE } from './modelos.js?v=1.2.4';
+import * as Et from './etiquetas.js?v=1.2.4';
+import * as Ex from './explicaciones.js?v=1.2.4';
+import * as Pr from './progreso.js?v=1.2.4';
+import { sfx, musica } from './audio.js?v=1.2.4';
+import { Generador, configEtapa, preguntaPorque, formatear, sumaCifras, diagnosticar, diagnosticarMulti, cifrasDe, textoSiNo, correctasDe } from './preguntas.js?v=1.2.4';
+import { guionFallo, enPalabras } from './guiones.js?v=1.2.4';
+import { runa, ICONOS, COLOR } from './iconos.js?v=1.2.4';
 
 const $ = (s) => document.querySelector(s);
 export const J = { activo: false, ficha: 0, reto: null, pausado: false, explicando: false, congelado: false };
@@ -932,10 +932,11 @@ async function bucleJefe(ficha) {
       if (q) {
         const reto = crearReto(q);
         const id = idMonstruo();
-        const p0 = 0.8; // delante del jefe
         Et.quitar('jefe');
-        Es.nuevoMonstruo(id, { p: p0, carril: Es.E.vertical ? -0.9 : -1.2, alto: 1.5 });
-        reto.ids = [id]; reto.p = reto.p0 = p0; reto.anda = true; reto.tiempo = Math.max(4.5, reto.tiempo * 0.6);
+        // se planta delante de Cero, entre él y el jefe, y se resuelve contra reloj
+        const casa = Es.E.camino.hasta;
+        Es.nuevoMonstruo(id, { fijo: new THREE.Vector3(casa.x + 1.9, 0, casa.z - 2.6), andando: false, alto: 1.5 });
+        reto.ids = [id]; reto.p = reto.p0 = 0.4; reto.anda = false; reto.tiempo = Math.max(4.5, reto.tiempo * 0.6);
         Et.poner(id, { n: q.n, objetivo: true, pecho: true, clase: 'hijo' }); // encima de él: a los lados están Cero y el botón
         presentar(reto);
         const resp = await respuesta();

@@ -1,12 +1,12 @@
 // Resto Cero · Modos de grupo: «Pizarra» (2-4 jugadores a la vez) y «Clase con la mano» (sin dispositivos).
-import * as Es from './escena.js?v=1.2.3';
-import * as Et from './etiquetas.js?v=1.2.3';
-import * as Ex from './explicaciones.js?v=1.2.3';
-import { sfx } from './audio.js?v=1.2.3';
-import { Generador, configLibre, correctasDe, formatear, DIVISORES, azar } from './preguntas.js?v=1.2.3';
-import { guionCriterio, resumen } from './guiones.js?v=1.2.3';
-import { runa, COLOR, ICONOS } from './iconos.js?v=1.2.3';
-import { THREE, liberarCopia } from './modelos.js?v=1.2.3';
+import * as Es from './escena.js?v=1.2.4';
+import * as Et from './etiquetas.js?v=1.2.4';
+import * as Ex from './explicaciones.js?v=1.2.4';
+import { sfx } from './audio.js?v=1.2.4';
+import { Generador, configLibre, correctasDe, formatear, DIVISORES, azar } from './preguntas.js?v=1.2.4';
+import { guionCriterio, resumen } from './guiones.js?v=1.2.4';
+import { runa, COLOR, ICONOS } from './iconos.js?v=1.2.4';
+import { THREE, liberarCopia } from './modelos.js?v=1.2.4';
 
 const $ = (s) => document.querySelector(s);
 const COLORES = ['#e5484d', '#2f7de1', '#1e9e55', '#e5a50a'];
@@ -18,6 +18,8 @@ let M = null, C = null;
 export const pizarraPosible = () => innerWidth >= 1000 && innerWidth / innerHeight >= 1.3;
 const TECLAS = [['a', 's'], ['f', 'g'], ['j', 'k'], ['arrowleft', 'arrowright']];
 const limpio = (t) => String(t).replace(/[<>&]/g, '');
+// Nombre corto para los botones de ataque: «Jugador 2» → «J2»; si no, la primera palabra.
+const corto = (nom) => { const n = limpio(nom).trim(); const m = n.match(/^jugador\s*(\d)$/i); return m ? `J${m[1]}` : n.split(/\s+/)[0].slice(0, 7); };
 
 export function empezarPizarra({ nombres, minutos, tipo, divisores }) {
   terminarPizarra(); // por si venía de otra partida
@@ -34,17 +36,21 @@ export function empezarPizarra({ nombres, minutos, tipo, divisores }) {
   const cfg = configLibre({ divisores, cifrasMin: 2, cifrasMax: 4, tipos: [tipo], trampas: 2 });
   M = {
     n, cfg, tipo, heroes, gen: new Generador(), serie: [], sitios: [], quedan: minutos * 60, empieza: 1.2, fin: false, ganador: -1, tPose: 0,
-    j: nombres.map((nom, i) => ({ nombre: nom, puntos: 0, racha: 0, aciertos: 0, fallos: 0, i, k: -1, q: null, mon: null, queda: 0, dura: 1, espera: 0, estado: 'listo', marcadas: new Set() })),
+    j: nombres.map((nom, i) => ({ nombre: nom, puntos: 0, racha: 0, aciertos: 0, fallos: 0, i, k: -1, q: null, mon: null, queda: 0, dura: 1, espera: 0, estado: 'listo', marcadas: new Set(), carga: 0, ataques: 0, congelado: 0, por: '' })),
   };
   const botones = (i) => (tipo === 'multi'
     ? `<div class="pz-runas">${cfg.divisores.map((d) => `<button type="button" class="btn-runa r${d}" data-pz="runa:${i}:${d}" disabled>${runa(d)}</button>`).join('')}</div><button type="button" class="btn-resp ninguna" data-pz="ninguna:${i}" disabled>Ninguna</button><button type="button" class="btn-resp lanzar" data-pz="lanzar:${i}" disabled>¡Lanzar!</button>`
     : `<button type="button" class="btn-runa r${cfg.divisores[0]}" data-pz="si:${i}" disabled>${runa(cfg.divisores[0])}</button><button type="button" class="btn-resp no" data-pz="no:${i}" disabled>No</button>`);
+  // Cada 3 aciertos, un ataque: se elige a qué rival (el botón lleva su color y su nombre).
+  const ataque = (i) => `<div class="pz-ataque" id="pz-ata-${i}"><span class="pz-carga" title="Cada 3 aciertos, un ataque">${ICONOS.rayo}<i></i><i></i><i></i><b></b></span>${nombres.map((nom, j) => (j === i ? '' : `<button type="button" class="pz-obj" style="--o:${COLORES[j]}" data-pz="atacar:${i}:${j}" disabled aria-label="Atacar a ${limpio(nom)}">${corto(nom)}</button>`)).join('')}</div>`;
   const raiz = $('#p-pizarra');
   raiz.innerHTML = `<div class="pz-arriba"><button type="button" class="btn-redondo" data-pz="salir" aria-label="Salir">${ICONOS.cerrar}</button><div class="pz-reloj" id="pz-reloj"></div></div>
     <div class="pz-columnas" style="--n:${n}">${M.j.map((p, i) => `<div class="pz-col" style="--c:${COLORES[i]}">
       <div class="pz-cab"><span>${limpio(p.nombre)}</span><b id="pz-pts-${i}">0</b></div>
       <div class="pz-preg" id="pz-preg-${i}"><b class="pz-num" id="pz-num-${i}">&nbsp;</b><span class="pz-celda"><span class="pz-que" id="pz-que-${i}">¡Preparados!</span><span class="pz-estado" id="pz-est-${i}"></span></span><i class="pz-mecha"></i></div>
       <div class="pz-botones ${tipo}" id="pz-bot-${i}">${botones(i)}</div>
+      ${ataque(i)}
+      <div class="pz-hielo" id="pz-hielo-${i}"></div>
     </div>`).join('')}</div>`;
   raiz.onpointerdown = (e) => {
     const b = e.target.closest('[data-pz]');
@@ -52,6 +58,7 @@ export function empezarPizarra({ nombres, minutos, tipo, divisores }) {
     e.preventDefault();
     const [a, i, v] = b.dataset.pz.split(':');
     if (a === 'salir') return alSalir && alSalir();
+    if (a === 'atacar') return atacar(Number(i), Number(v));
     responder(Number(i), a, v);
   };
   reloj();
@@ -110,12 +117,13 @@ function nueva(p) {
   $(`#pz-preg-${i}`).classList.remove('resuelta', 'bien', 'mal');
   const b = $(`#pz-bot-${i}`);
   if (q.tipo !== 'multi') { const r = b.querySelector('[data-pz^="si"]'); r.className = `btn-runa r${q.divisores[0]}`; r.innerHTML = runa(q.divisores[0]); }
-  b.querySelectorAll('button').forEach((x) => { x.disabled = false; x.classList.remove('marcada'); });
+  b.querySelectorAll('button').forEach((x) => { x.disabled = p.congelado > 0; x.classList.remove('marcada'); });
+  pintarAtaques();
 }
 
 function responder(i, accion, v) {
   const p = M && M.j[i];
-  if (!p || p.estado !== 'jugando') return;
+  if (!p || p.estado !== 'jugando' || p.congelado > 0) return;
   const q = p.q;
   if (accion === 'runa') {
     const d = Number(v);
@@ -156,6 +164,7 @@ function resolver(p, como) {
   let delta, texto;
   if (como === 'bien') {
     p.racha++; p.aciertos++;
+    if (++p.carga >= 3) { p.carga = 0; p.ataques = Math.min(3, p.ataques + 1); sfx.moneda(); } // cada 3 aciertos, un ataque
     delta = 100 + Math.round(100 * Math.max(0, 1 - (p.dura - p.queda) / p.dura)) + Math.min(5, p.racha - 1) * 10;
     texto = `¡Bien! +${delta}`;
     h.reproducir(h.acc.lanzar, { unaVez: true, vel: 1.6 });
@@ -175,11 +184,56 @@ function resolver(p, como) {
   $(`#pz-preg-${i}`).classList.add('resuelta', como === 'bien' ? 'bien' : 'mal');
   $(`#pz-bot-${i}`).querySelectorAll('button').forEach((x) => { x.disabled = true; });
   Es.partir(p.mon, COLOR[d], true);
+  pintarAtaques();
+}
+
+// ---- ataques entre jugadores: cada 3 aciertos se gana uno; congela 3 s al rival elegido ----
+const SEG_HIELO = 3;
+function pintarAtaques() {
+  if (!M) return;
+  const vivo = !M.fin && M.empieza <= 0;
+  for (const p of M.j) {
+    const f = $(`#pz-ata-${p.i}`);
+    if (!f) continue;
+    f.classList.toggle('lista', p.ataques > 0);
+    f.querySelectorAll('.pz-carga i').forEach((x, k) => x.classList.toggle('on', k < p.carga));
+    f.querySelector('.pz-carga b').textContent = p.ataques ? `×${p.ataques}` : '';
+    f.querySelectorAll('.pz-obj').forEach((b) => { b.disabled = !(vivo && p.ataques > 0 && M.j[Number(b.dataset.pz.split(':')[2])].congelado <= 0); });
+  }
+}
+function atacar(i, j) {
+  if (!M || M.fin || M.empieza > 0 || i === j) return;
+  const a = M.j[i], b = M.j[j];
+  if (!a || !b || a.ataques <= 0 || b.congelado > 0) return;
+  a.ataques--;
+  pintarAtaques();
+  const ha = M.heroes[i], hb = M.heroes[j], sa = ha.grupo.scale.x, sb = hb.grupo.scale.x;
+  ha.reproducir(ha.acc.lanzar, { unaVez: true, vel: 1.5 });
+  sfx.lanzar();
+  Es.lanzarRuna([2, 3, 5, 10][i], () => hb.grupo.position.clone().setY(1.5 * sb), () => {
+    if (!M || M.fin) return;
+    b.congelado = SEG_HIELO; b.por = a.nombre;
+    $(`#pz-hielo-${j}`).innerHTML = `${ICONOS.hielo}<b>¡Congelado!</b><small>por ${limpio(a.nombre).slice(0, 12)}</small>`;
+    $(`#pz-hielo-${j}`).parentElement.classList.add('helada');
+    $(`#pz-bot-${j}`).querySelectorAll('button').forEach((x) => { x.disabled = true; });
+    hb.reproducir(hb.acc.golpeado, { unaVez: true });
+    Es.emitir(hb.grupo.position.clone().setY(1.6 * sb), 26, ['#bfe8ff', '#ffffff', '#7fc4ff'], { vel: 4, grav: 2 });
+    sfx.golpe();
+    pintarAtaques();
+  }, 0.45, ha.grupo.position.clone().setY(1.7 * sa));
+}
+function descongelar(p) {
+  p.congelado = 0;
+  $(`#pz-hielo-${p.i}`).parentElement.classList.remove('helada');
+  if (p.estado === 'jugando') $(`#pz-bot-${p.i}`).querySelectorAll('button').forEach((x) => { x.disabled = false; });
+  pintarAtaques();
 }
 
 // Final: la cámara va al ganador, que levanta la varita; los demás caen.
 function acabar() {
   M.fin = true;
+  M.j.forEach((p) => { p.congelado = 0; $(`#pz-hielo-${p.i}`).parentElement.classList.remove('helada'); });
+  pintarAtaques();
   Es.quitarTodos(); Et.limpiar();
   M.j.forEach((p) => { $(`#pz-bot-${p.i}`).querySelectorAll('button').forEach((x) => { x.disabled = true; }); });
   const orden = M.j.slice().sort((a, b) => b.puntos - a.puntos || b.aciertos - a.aciertos || a.fallos - b.fallos);
@@ -216,6 +270,7 @@ export function actualizarGrupo(dt) {
         M.quedan -= dt;
         if (Math.ceil(M.quedan) !== antes) reloj();
         for (const p of M.j) {
+          if (p.congelado > 0 && (p.congelado -= dt) <= 0) descongelar(p);
           if (p.estado === 'jugando') {
             p.queda -= dt;
             $(`#pz-preg-${p.i}`).style.setProperty('--mecha', Math.max(0, p.queda / p.dura).toFixed(3));

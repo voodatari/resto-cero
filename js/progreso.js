@@ -1,5 +1,5 @@
 // Resto Cero · Progreso del alumno en localStorage, versionado y con migración. Sin servidor ni cuentas.
-import { TRAMPAS } from './preguntas.js?v=1.2.3';
+import { TRAMPAS } from './preguntas.js?v=1.2.4';
 
 const CLAVE = 'restocero.guardado', VERSION = 1;
 
